@@ -151,7 +151,7 @@ async function graphToken(env) {
 async function listEnquiryEmails(env, token, sinceIso) {
   const filter = `receivedDateTime ge ${sinceIso} and from/emailAddress/address eq '${HUBSPOT_SENDER}'`;
   const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(env.MS_MAILBOX)}/messages` +
-    `?$filter=${encodeURIComponent(filter)}&$orderby=receivedDateTime asc&$top=25` +
+    `?$filter=${encodeURIComponent(filter)}&$orderby=receivedDateTime desc&$top=100` +
     `&$select=id,internetMessageId,subject,receivedDateTime,body`;
   const res = await fetch(url, { headers: { Authorization: 'Bearer ' + token, Prefer: 'outlook.body-content-type="html"' } });
   const j = await res.json();
@@ -159,7 +159,8 @@ async function listEnquiryEmails(env, token, sinceIso) {
   // HubSpot words the subject differently for a first-time contact ("new submission") and for someone it already
   // knows ("Contact reconversion by submitting …"), so accept any notification about the Enquiry form.
   // …but only if it's about the Enquiry form (in the subject or the email text), so other HubSpot forms are ignored.
-  return (j.value || []).filter(m => /(new submission|reconversion)/i.test(m.subject || '') &&
+  // newest first from Graph (so new enquiries are never hidden behind old ones); process oldest-of-those first
+  return (j.value || []).slice().reverse().filter(m => /(new submission|reconversion)/i.test(m.subject || '') &&
     (/enquiry form/i.test(m.subject || '') || /enquiry form/i.test((m.body && m.body.content) || '')));
 }
 
