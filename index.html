@@ -608,6 +608,40 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .stg-sub{display:flex;gap:6px;margin-top:7px}
 .stg-sub .stg-edit-in{margin-top:0;flex:1}
 .stg-sub input[type=date]{width:136px;font-size:13px}
+
+/* ── Weekly scorecard ── */
+.sc-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.sc-title{font-size:18px;font-weight:800;color:var(--txt)}
+.sc-sub{font-size:12px;color:var(--muted)}
+.sc-scroll{overflow-x:auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg)}
+table.sc{border-collapse:separate;border-spacing:0;font-size:12px;min-width:100%}
+table.sc th,table.sc td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap;min-width:78px}
+table.sc th:first-child,table.sc td:first-child{position:sticky;left:0;z-index:2;background:var(--surface);text-align:left;min-width:190px;font-weight:600;color:var(--txt2);border-right:1px solid var(--border)}
+table.sc thead th{background:var(--surface2);font-weight:700;color:var(--txt2);position:sticky;top:0}
+table.sc thead th:first-child{z-index:3;background:var(--surface2)}
+table.sc tr.sc-sec td{background:var(--surface2);font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);text-align:left}
+table.sc tr.sc-sec td:first-child{background:var(--surface2)}
+table.sc td.sc-q,table.sc th.sc-q{border-left:2px solid var(--border2);font-weight:700}
+table.sc th.sc-now{box-shadow:inset 0 3px 0 var(--blue);background:#eff6ff}
+table.sc td.sc-now{background:#eff6ff}
+.sc-in{width:70px;padding:4px 5px;border:1px solid #fcd34d;background:#fffbeb;border-radius:6px;text-align:right;font-family:inherit;font-size:12px;color:var(--txt)}
+.sc-in:focus{outline:2px solid var(--blue);outline-offset:0}
+.sc-note{width:130px;min-height:54px;padding:4px 5px;border:1px solid #fcd34d;background:#fffbeb;border-radius:6px;font-family:inherit;font-size:11px;resize:vertical;white-space:normal}
+table.sc td.sc-hit{background:var(--teal-bg);color:var(--teal-txt);font-weight:700}
+table.sc td.sc-miss{background:var(--red-bg);color:var(--red);font-weight:700}
+td.sc-part{color:var(--hint);font-style:italic}
+td.sc-act{cursor:pointer}
+td.sc-act:hover{outline:2px solid var(--blue);outline-offset:-2px}
+.sc-fill{font-size:10px;font-weight:600;color:var(--blue);cursor:pointer;margin-left:6px;text-decoration:underline}
+.sc-key{display:flex;gap:14px;align-items:center;font-size:11px;color:var(--muted);margin:10px 2px;flex-wrap:wrap}
+.sc-key i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:middle;margin-right:4px;border:1px solid var(--border2)}
+.sc-drill{margin-top:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px 14px}
+.sc-drill-hd{font-size:13px;font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px}
+.sc-drill table{width:100%;border-collapse:collapse;font-size:12px}
+.sc-drill td{padding:5px 6px;border-bottom:1px solid var(--border)}
+.sc-warn{background:var(--amber-bg);border:1px solid var(--amber-bdr);color:var(--amber-txt);border-radius:var(--radius);padding:10px 12px;font-size:12px;margin-bottom:10px;line-height:1.5}
+details.sc-how{margin-top:10px;font-size:12px;color:var(--txt2);line-height:1.6}
+details.sc-how summary{cursor:pointer;font-weight:600}
 </style>
 </head>
 <body>
@@ -647,6 +681,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
       <div class="ttab" id="t-tech" onclick="switchTab('tech')">My repairs</div>
       <div class="ttab role-admin" id="t-staff" onclick="switchTab('staff')">Staff</div>
       <div class="ttab role-admin role-admin_staff" id="t-analytics" onclick="switchTab('analytics')">Analytics</div>
+      <div class="ttab role-admin" id="t-scorecard" onclick="switchTab('scorecard')">Scorecard</div>
       <div class="ttab" id="t-customers" onclick="switchTab('customers')">Customers</div>
       <div class="ttab role-admin" id="t-settings" onclick="switchTab('settings')">Settings</div>
     </div>
@@ -960,6 +995,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
   <!-- QUOTE PAGE -->
   <div class="page role-admin_staff" id="pg-workshop">
     <div class="page-wrap" id="workshopRoot"></div>
+  </div>
+
+  <div class="page role-admin" id="pg-scorecard">
+    <div class="page-wrap" id="scorecardRoot" style="max-width:none"></div>
   </div>
 
   <div class="page" id="pg-quote">
@@ -2419,6 +2458,7 @@ function switchTab(t) {
   if (t === 'jobs') { renderJobs(); renderDeclined(); }
   if (t === 'home') { updateHomeStats(); renderHome(); }
   if (t === 'workshop') { renderWorkshop(); }
+  if (t === 'scorecard') { renderScorecard(); }
   if (t === 'diary') {
     // If diaryAllJobs is already loaded (from previous visit), render immediately
     if (diaryAllJobs.length) { renderDiary(); renderRevBar(); }
@@ -8640,6 +8680,233 @@ function withSaving(btn, asyncFn) {
     btn.disabled = false;
     btn.textContent = orig;
   });
+}
+
+
+// ═══════════════════════════════════════════════════════════
+// WEEKLY SCORECARD  (13-week view: targets typed in, actuals filled from jobs)
+// ═══════════════════════════════════════════════════════════
+const SC_ANCHOR = '2026-11-30';   // Monday of week 1 of the first quarter
+const SC_DIARY = ['Holiday','Appointment','Van day','Diary entry','Bank Holiday'];
+let scJobs = [], scRows = {}, scQ = null, scLoadedAt = 0, scBusy = false, scDrill = null;
+let scNoBookedAt = false, scNoTable = false, scChain = Promise.resolve();
+
+function scIso(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function scDate(v) {
+  if (!v) return null;
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) { const [y,m,d] = v.split('-').map(Number); return new Date(y, m-1, d); }
+  const d = new Date(v); return isNaN(d) ? null : d;
+}
+function scMonday(d) { const m = new Date(d.getFullYear(), d.getMonth(), d.getDate()); m.setDate(m.getDate() - ((m.getDay()+6) % 7)); return m; }
+function scWeekKey(v) { const d = scDate(v); return d ? scIso(scMonday(d)) : null; }
+function scAdd(iso, n) { const d = scDate(iso); d.setDate(d.getDate() + n); return scIso(d); }
+function scPrice(j) { return parseFloat(String(j.quote_price || j.invoice_amount || '0').replace(/[^0-9.]/g, '')) || 0; }
+function scGBP(n) { return '£' + Math.round(n).toLocaleString('en-GB'); }
+function scNum(v) { return (v === null || v === undefined || v === '') ? null : Number(v); }
+function scQuarterStart(q) { return scAdd(SC_ANCHOR, q * 91); }
+function scCurrentQ() {
+  const a = scDate(SC_ANCHOR), t = scMonday(new Date());
+  return Math.floor(Math.round((t - a) / 864e5) / 91);
+}
+
+function scBuckets() {
+  const b = {};
+  const add = (k, f, j) => { if (!k) return; (b[k] = b[k] || { leads: [], quotes: [], booked: [], done: [] })[f].push(j); };
+  scJobs.forEach(j => {
+    if (SC_DIARY.includes(j.source) || j.is_rework) return;
+    add(scWeekKey(j.created_at), 'leads', j);
+    const isBk = j.status === 'booked' || j.status === 'completed';
+    add(scWeekKey(j.quote_sent_at || (isBk ? j.created_at : null)), 'quotes', j);
+    if (isBk) add(scWeekKey(j.booked_at || j.quote_sent_at || j.created_at), 'booked', j);
+    if (j.status === 'completed') add(scWeekKey(j.signed_off_at || j.invoiced_at || j.booking_date || j.created_at), 'done', j);
+  });
+  return b;
+}
+
+async function scFetchAll() {
+  const cols = 'id,customer_name,vehicle,status,source,is_rework,created_at,quote_sent_at,quote_price,invoice_amount,booking_date,signed_off_at,invoiced_at' ;
+  const out = [];
+  for (let off = 0; off < 20000; off += 1000) {
+    let page;
+    try { page = await sbRaw('GET', 'jobs', null, `?select=${cols},booked_at&archived=eq.false&order=id.asc&limit=1000&offset=${off}`); scNoBookedAt = false; }
+    catch (e) {
+      if (!/booked_at/i.test(e.message || '')) throw e;
+      scNoBookedAt = true;
+      page = await sbRaw('GET', 'jobs', null, `?select=${cols}&archived=eq.false&order=id.asc&limit=1000&offset=${off}`);
+    }
+    out.push(...(page || []));
+    if (!page || page.length < 1000) break;
+  }
+  return out;
+}
+
+async function renderScorecard() {
+  if (scQ === null) scQ = scCurrentQ();
+  scPaint();
+  if (scBusy) return;
+  scBusy = true;
+  try {
+    const [jobs, rows] = await Promise.all([
+      scFetchAll(),
+      sbRaw('GET', 'scorecard_weeks', null, '?select=*&order=week_start.asc').then(r => { scNoTable = false; return r; }).catch(() => { scNoTable = true; return []; })
+    ]);
+    scJobs = jobs; scRows = {};
+    (rows || []).forEach(r => { r._saved = true; scRows[String(r.week_start).slice(0, 10)] = r; });
+    scLoadedAt = Date.now();
+  } catch (e) { showToast('Could not load scorecard: ' + e.message); }
+  scBusy = false;
+  scPaint();
+}
+
+function scQuarterNav(d) { scQ = (scQ === null ? scCurrentQ() : scQ) + d; scDrill = null; scPaint(); }
+function scThisQuarter() { scQ = scCurrentQ(); scDrill = null; scPaint(); }
+
+function scEdit(week, field, raw) {
+  let v = raw;
+  if (field !== 'notes') { v = String(raw).trim() === '' ? null : Number(raw); if (v !== null && (isNaN(v) || v < 0)) v = null; }
+  else v = String(raw).trim() === '' ? null : raw;
+  scSaveWeek(week, { [field]: v });
+  setTimeout(scPaint, 0);
+}
+function scSaveWeek(week, patch) {
+  const row = scRows[week] || (scRows[week] = { week_start: week });
+  Object.assign(row, patch);
+  scChain = scChain.then(async () => {
+    try {
+      if (row._saved) { await sbRaw('PATCH', 'scorecard_weeks', Object.assign({}, patch, { updated_at: new Date().toISOString() }), '?week_start=eq.' + week); }
+      else {
+        const body = {}; Object.keys(row).forEach(k => { if (k[0] !== '_') body[k] = row[k]; });
+        try { await sbRaw('POST', 'scorecard_weeks', body); }
+        catch (e) { await sbRaw('PATCH', 'scorecard_weeks', patch, '?week_start=eq.' + week); }
+        row._saved = true;
+      }
+    } catch (e) { showToast('Could not save — ' + e.message + (scNoTable ? ' (run scorecard.sql first)' : '')); }
+  });
+}
+function scFillRow(field) {
+  const q0 = scQuarterStart(scQ);
+  let val = null;
+  for (let i = 0; i < 13 && val === null; i++) { const r = scRows[scAdd(q0, i * 7)]; if (r && scNum(r[field]) !== null) val = scNum(r[field]); }
+  if (val === null) { showToast('Type a target in one week first, then click fill'); return; }
+  for (let i = 0; i < 13; i++) scSaveWeek(scAdd(q0, i * 7), { [field]: val });
+  setTimeout(scPaint, 0);
+  showToast('Target copied to all 13 weeks');
+}
+function scShowDrill(week, field) { scDrill = (scDrill && scDrill.week === week && scDrill.field === field) ? null : { week, field }; scPaint(); }
+
+function scPaint() {
+  const root = document.getElementById('scorecardRoot');
+  if (!root) return;
+  if (scQ === null) scQ = scCurrentQ();
+  const af = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null;
+  const scrollL = (root.querySelector('.sc-scroll') || {}).scrollLeft || 0;
+  const q0 = scQuarterStart(scQ);
+  const weeks = Array.from({ length: 13 }, (_, i) => scAdd(q0, i * 7));
+  const today = scIso(new Date());
+  const thisWk = scIso(scMonday(new Date()));
+  const B = scBuckets();
+  const ended = wk => scAdd(wk, 7) <= today;
+  const started = wk => wk <= today;
+  const fmtD = iso => scDate(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const W = {};
+  weeks.forEach(wk => {
+    const b = B[wk] || { leads: [], quotes: [], booked: [], done: [] };
+    const r = scRows[wk] || {};
+    const sales = scNum(r.sales_target), atv = scNum(r.atv_target);
+    W[wk] = { b, r, leads: b.leads.length, quotes: b.quotes.length, booked: b.booked.length, done: b.done.length,
+      rev: b.done.reduce((s, j) => s + scPrice(j), 0), revT: (sales !== null && atv !== null) ? sales * atv : null };
+  });
+  const sum = (f) => weeks.reduce((s, wk) => s + (W[wk][f] || 0), 0);
+  const sumT = (f) => { let any = false, t = 0; weeks.forEach(wk => { const v = scNum(W[wk].r[f]); if (v !== null) { any = true; t += v; } }); return any ? t : null; };
+  const Q = { leads: sum('leads'), quotes: sum('quotes'), booked: sum('booked'), done: sum('done'), rev: sum('rev'),
+    bT: sumT('booked_target'), lT: sumT('leads_target'), qT: sumT('quotes_target'), sT: sumT('sales_target') };
+  Q.revT = weeks.reduce((s, wk) => s + (W[wk].revT || 0), 0) || null;
+  Q.atvT = (Q.revT && Q.sT) ? Q.revT / Q.sT : null;
+  const qEnded = ended(weeks[12]);
+
+  const pct = (a, b) => b > 0 ? Math.round(a / b * 100) + '%' : '';
+  const cls = (act, tgt, wk) => (tgt === null || tgt === undefined || !ended(wk)) ? '' : (act >= tgt ? 'sc-hit' : 'sc-miss');
+  const qcls = (act, tgt) => (tgt === null || tgt === undefined || !qEnded) ? '' : (act >= tgt ? 'sc-hit' : 'sc-miss');
+  const nowCls = wk => wk === thisWk ? ' sc-now' : '';
+  const e = s => esc(String(s == null ? '' : s));
+
+  const inp = (wk, f) => { const v = scNum(W[wk].r[f]); return `<td class="${nowCls(wk).trim()}"><input class="sc-in" type="number" min="0" step="any" data-k="${f}|${wk}" value="${v === null ? '' : v}" onchange="scEdit('${wk}','${f}',this.value)"></td>`; };
+  const tgtRow = (label, f, qv) => `<tr><td>${label}<span class="sc-fill" onclick="scFillRow('${f}')" title="Copy the first target to all 13 weeks">fill all</span></td>${weeks.map(wk => inp(wk, f)).join('')}<td class="sc-q">${qv === null ? '' : (f === 'atv_target' ? scGBP(qv) : qv)}</td></tr>`;
+  const actRow = (label, f, tf, money) => {
+    const cells = weeks.map(wk => {
+      if (!started(wk)) return `<td class="${nowCls(wk).trim()}"></td>`;
+      const n = W[wk][f], tgt = tf ? scNum(W[wk].r[tf]) : null;
+      const part = !ended(wk);
+      const c = part ? 'sc-part' : cls(n, tgt, wk);
+      const shown = money ? scGBP(n) : n;
+      return `<td class="sc-act ${c}${nowCls(wk)}" onclick="scShowDrill('${wk}','${f}')" title="Click to see the jobs">${shown}</td>`;
+    }).join('');
+    const qtgt = tf ? Q[{ booked_target: 'bT', leads_target: 'lT', quotes_target: 'qT', sales_target: 'sT' }[tf] || 'revT'] : null;
+    return `<tr><td>${label}</td>${cells}<td class="sc-q ${qcls(Q[f], tf === 'rev_t' ? Q.revT : qtgt)}">${money ? scGBP(Q[f]) : Q[f]}</td></tr>`;
+  };
+  const revTRow = `<tr><td>Total revenue target</td>${weeks.map(wk => `<td class="${nowCls(wk).trim()}">${W[wk].revT === null ? '' : scGBP(W[wk].revT)}</td>`).join('')}<td class="sc-q">${Q.revT === null ? '' : scGBP(Q.revT)}</td></tr>`;
+  const revRow = `<tr><td>Total revenue actual</td>${weeks.map(wk => {
+    if (!started(wk)) return `<td class="${nowCls(wk).trim()}"></td>`;
+    const part = !ended(wk);
+    return `<td class="sc-act ${part ? 'sc-part' : cls(W[wk].rev, W[wk].revT, wk)}${nowCls(wk)}" onclick="scShowDrill('${wk}','done')" title="Click to see the jobs">${scGBP(W[wk].rev)}</td>`;
+  }).join('')}<td class="sc-q ${qcls(Q.rev, Q.revT)}">${scGBP(Q.rev)}</td></tr>`;
+  const atvRow = `<tr><td>ATV actual</td>${weeks.map(wk => {
+    if (!started(wk) || !W[wk].done) return `<td class="${nowCls(wk).trim()}"></td>`;
+    const a = W[wk].rev / W[wk].done, t = scNum(W[wk].r.atv_target);
+    return `<td class="${ended(wk) ? cls(a, t, wk) : 'sc-part'}${nowCls(wk)}">${scGBP(a)}</td>`;
+  }).join('')}<td class="sc-q ${Q.done ? qcls(Q.rev / Q.done, Q.atvT) : ''}">${Q.done ? scGBP(Q.rev / Q.done) : ''}</td></tr>`;
+  const convRow = (label, num, den) => `<tr><td>${label}</td>${weeks.map(wk => `<td class="${nowCls(wk).trim()}">${started(wk) ? pct(W[wk][num], W[wk][den]) : ''}</td>`).join('')}<td class="sc-q">${pct(Q[num], Q[den])}</td></tr>`;
+  const sec = t => `<tr class="sc-sec"><td colspan="15">${t}</td></tr>`;
+  const notesRow = `<tr><td>What changed this week</td>${weeks.map(wk => `<td class="${nowCls(wk).trim()}" style="white-space:normal"><textarea class="sc-note" data-k="notes|${wk}" onchange="scEdit('${wk}','notes',this.value)">${e(W[wk].r.notes)}</textarea></td>`).join('')}<td class="sc-q"></td></tr>`;
+
+  const head = `<tr><th>Week commencing</th>${weeks.map((wk, i) => `<th class="${wk === thisWk ? 'sc-now' : ''}">${fmtD(wk)}<div style="font-size:9px;font-weight:600;color:var(--hint)">Wk ${i + 1}${wk === thisWk ? ' · now' : ''}</div></th>`).join('')}<th class="sc-q">Quarter</th></tr>`;
+
+  const lastW = scAdd(q0, 12 * 7 + 6);
+  const lbl = `${scDate(q0).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} – ${scDate(lastW).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+
+  let drill = '';
+  if (scDrill) {
+    const names = { leads: 'Leads received', quotes: 'Quotes given', booked: 'Booked in', done: 'Completed jobs' };
+    const list = (B[scDrill.week] || {})[scDrill.field] || [];
+    drill = `<div class="sc-drill"><div class="sc-drill-hd"><span>${names[scDrill.field]} — week of ${fmtD(scDrill.week)} (${list.length})</span><span style="cursor:pointer;color:var(--muted)" onclick="scDrill=null;scPaint()">✕ close</span></div>` +
+      (list.length ? `<table>${list.map(j => `<tr><td>${e(j.customer_name || '—')}</td><td style="color:var(--muted)">${e(j.vehicle || '')}</td><td>${e(j.status)}</td><td style="text-align:right">${scPrice(j) ? scGBP(scPrice(j)) : '—'}</td></tr>`).join('')}</table>` : '<div style="color:var(--muted);font-size:12px">Nothing this week.</div>') + '</div>';
+  }
+
+  const warn = (scNoTable ? '<div class="sc-warn"><b>One-off setup needed:</b> run <b>scorecard.sql</b> in Supabase (SQL Editor) so targets and notes can be saved. Until then the numbers below still work but targets won\'t stick.</div>' : '') +
+    (scNoBookedAt ? '<div class="sc-warn"><b>One-off setup needed:</b> run <b>scorecard.sql</b> in Supabase so “Booked in” is counted on the day each job is booked. Until then it is estimated from the quote date.</div>' : '');
+
+  root.innerHTML = `
+    <div class="sc-bar">
+      <div><div class="sc-title">Weekly scorecard</div><div class="sc-sub">${lbl} · numbers fill in automatically from your jobs${scLoadedAt ? '' : ' · loading…'}</div></div>
+      <div style="flex:1"></div>
+      <button class="btn-secondary" onclick="scQuarterNav(-1)">‹ Previous 13 weeks</button>
+      <button class="btn-secondary" onclick="scThisQuarter()">This quarter</button>
+      <button class="btn-secondary" onclick="scQuarterNav(1)">Next 13 weeks ›</button>
+      <button class="btn-secondary" onclick="renderScorecard()" title="Reload">↻</button>
+    </div>
+    ${warn}
+    <div class="sc-scroll"><table class="sc"><thead>${head}</thead><tbody>
+      ${sec('Booked jobs')}${tgtRow('Booked job target', 'booked_target', Q.bT)}${actRow('Booked in jobs', 'booked', 'booked_target')}
+      ${sec('Leads')}${tgtRow('Leads target', 'leads_target', Q.lT)}${actRow('Leads received', 'leads', 'leads_target')}
+      ${sec('Quotes')}${tgtRow('Quotes target', 'quotes_target', Q.qT)}${actRow('Quotes given', 'quotes', 'quotes_target')}
+      ${sec('Sales')}${tgtRow('Sales target (completed jobs)', 'sales_target', Q.sT)}${actRow('Completed jobs', 'done', 'sales_target')}
+      ${sec('Revenue (£)')}${revTRow}${revRow}
+      ${sec('Average transaction value (£)')}${tgtRow('ATV target', 'atv_target', Q.atvT)}${atvRow}
+      ${sec('Conversion rates')}${convRow('Leads to quotes', 'quotes', 'leads')}${convRow('Quotes to booked jobs', 'booked', 'quotes')}${convRow('Quotes to completed jobs', 'done', 'quotes')}
+      ${sec('Notes')}${notesRow}
+    </tbody></table></div>
+    <div class="sc-key"><span><i style="background:#fffbeb;border-color:#fcd34d"></i>You type this (targets, notes)</span><span><i style="background:var(--teal-bg)"></i>Hit target</span><span><i style="background:var(--red-bg)"></i>Missed target</span><span>Grey italics = week still in progress · click any number to see the jobs behind it</span></div>
+    ${drill}
+    <details class="sc-how"><summary>How each number is counted</summary>
+      <b>Leads received</b> — jobs created that week (weekly diary entries and reworks are ignored).<br>
+      <b>Quotes given</b> — jobs whose quote was sent to the customer that week. Older jobs without a sent date use the day they were created.<br>
+      <b>Booked in</b> — jobs that became booked that week. From the day scorecard.sql is run this is exact; older jobs use the quote date as an estimate.<br>
+      <b>Completed jobs and revenue</b> — jobs signed off that week, and their price (the same price the Revenue bar uses).<br>
+      <b>Revenue target</b> = sales target × ATV target. <b>Conversion rates</b> compare each week's counts, as in the original spreadsheet.
+    </details>`;
+
+  const sc = root.querySelector('.sc-scroll'); if (sc) sc.scrollLeft = scrollL;
+  if (af) { const el = root.querySelector('[data-k="' + af + '"]'); if (el && document.activeElement !== el) el.focus(); }
 }
 
 // ═══════════════════════════════════════════════════════════
