@@ -9637,6 +9637,7 @@ function openLightbox(urls, startIdx) {
   lb.addEventListener('touchmove', lbTouchMove, { passive: false });
   lb.addEventListener('touchend', lbTouchEnd, { passive: true });
   document.addEventListener('keydown', lbKey);
+  lbBindMouse();
 }
 
 function closeLightbox() {
@@ -9654,7 +9655,7 @@ function _lbResetZoom() {
 
 function _lbApply() {
   const img = document.getElementById('lbImg');
-  if (img) img.style.transform = `scale(${_lbScale}) translate(${_lbPanX/_lbScale}px,${_lbPanY/_lbScale}px)`;
+  if (img) { img.style.transform = `scale(${_lbScale}) translate(${_lbPanX/_lbScale}px,${_lbPanY/_lbScale}px)`; if (!_lbDrag) img.style.cursor = _lbScale > 1 ? 'grab' : 'zoom-in'; }
 }
 
 function lbRender() {
@@ -9666,6 +9667,7 @@ function lbRender() {
   _lbResetZoom();
   img.src = _lbUrls[_lbIdx];
   counter.textContent = _lbUrls.length > 1 ? (_lbIdx + 1) + ' / ' + _lbUrls.length : '';
+  counter.style.display = _lbUrls.length > 1 ? '' : 'none';
   prev.style.display = _lbUrls.length > 1 ? 'flex' : 'none';
   next.style.display = _lbUrls.length > 1 ? 'flex' : 'none';
   dots.innerHTML = _lbUrls.length > 1
@@ -9683,6 +9685,40 @@ function lbKey(e) {
   if (e.key === 'ArrowLeft') lbNav(-1);
   if (e.key === 'ArrowRight') lbNav(1);
   if (e.key === 'Escape') closeLightbox();
+  if (e.key === '+' || e.key === '=') lbZoomBy(1.4);
+  if (e.key === '-' || e.key === '_') lbZoomBy(1/1.4);
+  if (e.key === '0') lbFit();
+}
+
+// ── laptop / mouse zoom: wheel, drag to move, double-click, +/- buttons ──
+function lbFit() { _lbScale = 1; _lbPanX = 0; _lbPanY = 0; _lbApply(); }
+function lbZoomBy(f) {
+  _lbScale = Math.min(8, Math.max(1, _lbScale * f));
+  if (_lbScale === 1) { _lbPanX = 0; _lbPanY = 0; }
+  _lbApply();
+}
+let _lbMouseBound = false, _lbDrag = null;
+function lbBindMouse() {
+  if (_lbMouseBound) return;
+  _lbMouseBound = true;
+  const stage = document.getElementById('lbStage');
+  const img = document.getElementById('lbImg');
+  stage.addEventListener('wheel', e => { e.preventDefault(); lbZoomBy(e.deltaY < 0 ? 1.18 : 1/1.18); }, { passive: false });
+  img.addEventListener('dblclick', e => { e.preventDefault(); if (_lbScale > 1) lbFit(); else { _lbScale = 2.5; _lbApply(); } });
+  img.addEventListener('mousedown', e => {
+    if (_lbScale <= 1) return;
+    e.preventDefault();
+    _lbDrag = { x: e.clientX - _lbPanX, y: e.clientY - _lbPanY };
+    img.style.transition = 'none'; img.style.cursor = 'grabbing';
+  });
+  window.addEventListener('mousemove', e => {
+    if (!_lbDrag) return;
+    _lbPanX = e.clientX - _lbDrag.x; _lbPanY = e.clientY - _lbDrag.y; _lbApply();
+  });
+  window.addEventListener('mouseup', () => {
+    if (!_lbDrag) return;
+    _lbDrag = null; img.style.transition = 'transform .1s ease'; img.style.cursor = _lbScale > 1 ? 'grab' : 'zoom-in';
+  });
 }
 
 function lbDist(t) {
@@ -9712,7 +9748,7 @@ function lbTouchMove(e) {
   if (e.touches.length === 2 && _lbPinchDist !== null) {
     e.preventDefault();
     const newDist = lbDist(e.touches);
-    _lbScale = Math.min(5, Math.max(1, _lbScale * (newDist / _lbPinchDist)));
+    _lbScale = Math.min(8, Math.max(1, _lbScale * (newDist / _lbPinchDist)));
     _lbPinchDist = newDist;
     _lbApply();
   } else if (e.touches.length === 1 && _lbScale > 1 && _lbPanStart) {
@@ -10250,12 +10286,15 @@ async function loadQuoteLinesFromDb(jobId) {
 <div id="photoLightbox" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.95);z-index:9999;flex-direction:column;align-items:center;justify-content:center;touch-action:none">
   <div style="position:absolute;top:14px;right:14px;display:flex;gap:10px;z-index:10">
     <div id="lbCounter" style="color:#fff;font-size:13px;font-weight:600;padding:4px 10px;background:rgba(255,255,255,.15);border-radius:20px"></div>
+    <button onclick="lbZoomBy(1/1.4)" title="Zoom out (-)" style="background:rgba(255,255,255,.2);border:none;color:#fff;height:34px;min-width:34px;padding:0 10px;border-radius:17px;font-size:15px;font-weight:700;cursor:pointer">−</button>
+    <button onclick="lbFit()" title="Fit whole photo (0)" style="background:rgba(255,255,255,.2);border:none;color:#fff;height:34px;min-width:34px;padding:0 10px;border-radius:17px;font-size:15px;font-weight:700;cursor:pointer;font-size:12px">Fit</button>
+    <button onclick="lbZoomBy(1.4)" title="Zoom in (+)" style="background:rgba(255,255,255,.2);border:none;color:#fff;height:34px;min-width:34px;padding:0 10px;border-radius:17px;font-size:15px;font-weight:700;cursor:pointer">+</button>
     <button onclick="closeLightbox()" style="background:rgba(255,255,255,.2);border:none;color:#fff;width:34px;height:34px;border-radius:50%;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center">✕</button>
   </div>
   <div style="position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%">
     <button id="lbPrev" onclick="lbNav(-1)" style="position:absolute;left:10px;background:rgba(255,255,255,.2);border:none;color:#fff;width:40px;height:40px;border-radius:50%;font-size:20px;cursor:pointer;z-index:10;display:none;align-items:center;justify-content:center">‹</button>
-    <div style="overflow:hidden;display:flex;align-items:center;justify-content:center;max-width:calc(100vw - 100px);max-height:calc(100vh - 120px)">
-      <img id="lbImg" src="" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;user-select:none;-webkit-user-drag:none;touch-action:none;transition:transform .1s ease" alt="photo">
+    <div id="lbStage" style="overflow:hidden;display:flex;align-items:center;justify-content:center;width:100%;height:100%">
+      <img id="lbImg" src="" style="max-width:calc(100vw - 110px);max-height:calc(100vh - 110px);width:auto;height:auto;object-fit:contain;border-radius:6px;user-select:none;-webkit-user-drag:none;touch-action:none;transition:transform .1s ease;cursor:zoom-in" alt="photo">
     </div>
     <button id="lbNext" onclick="lbNav(1)" style="position:absolute;right:10px;background:rgba(255,255,255,.2);border:none;color:#fff;width:40px;height:40px;border-radius:50%;font-size:20px;cursor:pointer;z-index:10;display:none;align-items:center;justify-content:center">›</button>
   </div>
