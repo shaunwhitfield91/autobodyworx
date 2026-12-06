@@ -710,7 +710,7 @@ details.sc-how summary{cursor:pointer;font-weight:600}
           <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">
             <button class="fpill on" id="ts-tech-all" onclick="setTsTechFilter('all',this)">All staff</button>
             <button class="fpill" id="ts-tech-charles" onclick="setTsTechFilter('Charles',this)" style="border-color:var(--amber-bdr);color:var(--amber-txt)">&#9632; Charles</button>
-            <button class="fpill" id="ts-tech-tony" onclick="setTsTechFilter('Tony',this)" style="border-color:var(--tony-bdr);color:var(--tony-txt)">&#9632; Tony</button>
+
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px">
             <div style="display:flex;align-items:center;gap:6px">
@@ -960,9 +960,7 @@ details.sc-how summary{cursor:pointer;font-weight:600}
           <button class="diary-tech-btn" id="dtb-charles" onclick="setDiaryTech('charles',this)" style="border-color:var(--amber-bdr);color:var(--amber-txt)">
             <div class="leg-dot leg-dot-c" style="display:inline-block;vertical-align:middle;margin-right:4px"></div>Charles only
           </button>
-          <button class="diary-tech-btn" id="dtb-tony" onclick="setDiaryTech('tony',this)" style="border-color:var(--tony-bdr);color:var(--tony-txt)">
-            <div class="leg-dot" style="width:8px;height:8px;border-radius:50%;background:var(--tony);display:inline-block;vertical-align:middle;margin-right:4px"></div>Tony only
-          </button>
+          
           <div style="height:20px;width:1px;background:var(--border);margin:0 4px"></div>
           <div class="leg-item"><div class="leg-dot leg-dot-b"></div><span style="color:var(--teal-txt);font-weight:600">Both</span></div>
           <div class="leg-item"><span class="fl-wm">W+M</span> Mixed day</div>
@@ -1503,7 +1501,7 @@ details.sc-how summary{cursor:pointer;font-weight:600}
       <span class="qlbl">Assigned tech</span>
       <div class="tech-cb-group" id="m_tech_cbg" onclick="event.stopPropagation()">
         <label class="tech-cb-lbl"><input autocomplete="off" type="checkbox" class="tech-cb" name="m_tech" value="Shaun" onchange="onTechCbChange('m_tech')"> Shaun</label>
-        <label class="tech-cb-lbl"><input autocomplete="off" type="checkbox" class="tech-cb" name="m_tech" value="Tony" onchange="onTechCbChange('m_tech')"> Tony</label>
+        <label class="tech-cb-lbl tech-former" style="display:none"><input autocomplete="off" type="checkbox" class="tech-cb" name="m_tech" value="Tony" onchange="onTechCbChange('m_tech')"> Tony</label>
         <label class="tech-cb-lbl"><input autocomplete="off" type="checkbox" class="tech-cb" name="m_tech" value="Charles" onchange="onTechCbChange('m_tech')"> Charles</label>
         <label class="tech-cb-lbl"><input autocomplete="off" type="checkbox" class="tech-cb" name="m_tech" value="Both" onchange="onTechCbChange('m_tech')"> Both (see notes)</label>
         <input autocomplete="off" type="hidden" id="m_tech" value="Shaun">
@@ -1647,7 +1645,7 @@ details.sc-how summary{cursor:pointer;font-weight:600}
     <span class="qlbl">Assigned tech</span>
     <div class="tech-cb-group" id="bk_tech_cbg">
       <label class="tech-cb-lbl"><input autocomplete="off" type="checkbox" value="Shaun" onchange="onTechCbChange('bk_tech')"> Shaun</label>
-      <label class="tech-cb-lbl"><input autocomplete="off" type="checkbox" value="Tony" onchange="onTechCbChange('bk_tech')"> Tony</label>
+      <label class="tech-cb-lbl tech-former" style="display:none"><input autocomplete="off" type="checkbox" value="Tony" onchange="onTechCbChange('bk_tech')"> Tony</label>
       <label class="tech-cb-lbl"><input autocomplete="off" type="checkbox" value="Charles" onchange="onTechCbChange('bk_tech')"> Charles</label>
       <label class="tech-cb-lbl"><input autocomplete="off" type="checkbox" value="Both" onchange="onTechCbChange('bk_tech')"> Both (see notes)</label>
       <input autocomplete="off" type="hidden" id="bk_tech" value="Shaun">
@@ -1778,7 +1776,7 @@ details.sc-how summary{cursor:pointer;font-weight:600}
       <span class="qlbl">Assigned tech</span>
       <div class="tech-cb-group" id="edit_tech_cbg" onclick="event.stopPropagation()">
         <label class="tech-cb-lbl"><input autocomplete="off" type="checkbox" value="Shaun" onchange="onTechCbChange('edit_tech')"> Shaun</label>
-        <label class="tech-cb-lbl"><input autocomplete="off" type="checkbox" value="Tony" onchange="onTechCbChange('edit_tech')"> Tony</label>
+        <label class="tech-cb-lbl tech-former" style="display:none"><input autocomplete="off" type="checkbox" value="Tony" onchange="onTechCbChange('edit_tech')"> Tony</label>
         <label class="tech-cb-lbl"><input autocomplete="off" type="checkbox" value="Charles" onchange="onTechCbChange('edit_tech')"> Charles</label>
         <label class="tech-cb-lbl"><input autocomplete="off" type="checkbox" value="Both" onchange="onTechCbChange('edit_tech')"> Both (see notes)</label>
         <input autocomplete="off" type="hidden" id="edit_tech" value="">
@@ -2010,7 +2008,7 @@ details.sc-how summary{cursor:pointer;font-weight:600}
         <span class="qlbl">Assigned to</span>
         <div class="tech-cb-group" id="de_tech_cbg">
           <label class="tech-cb-lbl"><input autocomplete="off" type="checkbox" value="Shaun" onchange="onTechCbChange('de_tech')"> Shaun</label>
-          <label class="tech-cb-lbl"><input autocomplete="off" type="checkbox" value="Tony" onchange="onTechCbChange('de_tech')"> Tony</label>
+          <label class="tech-cb-lbl tech-former" style="display:none"><input autocomplete="off" type="checkbox" value="Tony" onchange="onTechCbChange('de_tech')"> Tony</label>
           <label class="tech-cb-lbl"><input autocomplete="off" type="checkbox" value="Charles" onchange="onTechCbChange('de_tech')"> Charles</label>
           <label class="tech-cb-lbl"><input autocomplete="off" type="checkbox" value="Both" onchange="onTechCbChange('de_tech')"> Both (see notes)</label>
           <input autocomplete="off" type="hidden" id="de_tech" value="Shaun">
@@ -2674,6 +2672,21 @@ async function renderHomeAttention() {
       <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--txt)">${pending.length} job${pending.length>1?'s':''} need${pending.length===1?'s':''} your quote</div><div style="font-size:11px;color:var(--muted)">${pending.map(j=>j.customer_name||'Unknown').slice(0,3).join(' · ')}</div></div>
       <span class="badge" style="background:var(--amber-bg);color:var(--amber-txt)">Quote needed</span>
     </div>`);
+
+  // Anyone who has left: warn if unfinished jobs or stages still carry their name
+  (typeof STAFF_MEMBERS !== 'undefined' ? STAFF_MEMBERS : []).filter(m => m.left).forEach(m => {
+    const re = new RegExp(m.name, 'i');
+    const open = allJobs.filter(j => j.status !== 'completed' && !['Holiday','Appointment','Van day','Diary entry','Bank Holiday'].includes(j.source) &&
+      (re.test(j.assigned_tech || '') || (j.job_stages || []).some(r => r.assigned_to === m.name && r.status !== 'done')));
+    if (!open.length) return;
+    const names = open.slice(0, 4).map(j => esc(j.customer_name || 'Job #' + j.id)).join(', ') + (open.length > 4 ? ' +' + (open.length - 4) + ' more' : '');
+    items.push(`
+    <div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:var(--radius-lg);padding:12px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;margin-bottom:8px" onclick="switchTab('jobs');setFilter('all')">
+      <div style="width:28px;height:28px;background:#fee2e2;border-radius:var(--radius);display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0">👤</div>
+      <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--txt)">${open.length} unfinished job${open.length>1?'s':''} still assigned to ${esc(m.name)}</div><div style="font-size:11px;color:var(--muted)">${names} — open Edit job to give ${open.length>1?'them':'it'} to someone else</div></div>
+      <span class="badge" style="background:#fee2e2;color:#991b1b">Reassign</span>
+    </div>`);
+  });
 
   // Jobs awaiting customer response for 3+ days
   const overdueFollowup = allJobs.filter(j => {
@@ -4220,6 +4233,11 @@ function selectDiaryDay(ds, label) {
   if (cHd2) cHd2.style.opacity = (diaryTechFilter==='shaun'||diaryTechFilter==='tony') ? '0.3' : '1';
 
   const maxRows = Math.max(shaunJobs.length, tonyJobs.length, charlesJobs.length, 1);
+  // Tony has left — his column only appears on days that still have jobs under his name
+  const showT = tonyJobs.length > 0;
+  const gridCols = showT ? '68px 1fr 1fr 1fr' : '68px 1fr 1fr';
+  const hdRow = document.getElementById('detColsHd'); if (hdRow) hdRow.style.gridTemplateColumns = gridCols;
+  if (tHd) tHd.style.display = showT ? '' : 'none';
 
   let body = '';
   for (let i = 0; i < maxRows; i++) {
@@ -4229,10 +4247,10 @@ function selectDiaryDay(ds, label) {
     const time = (sj||tj||cj)?.booking_time || '09:00';
     // Both = job assigned to multiple techs — show spanning
     const isBothAll = sj && tj && cj && sj.id === tj.id && sj.id === cj.id;
-    body += `<div class="det-row">
+    body += `<div class="det-row" style="grid-template-columns:${gridCols}">
       <div class="det-time">${time}</div>
       <div class="det-cell">${sj ? detJobCard(sj,'S') : '<div class="det-empty">Free</div>'}</div>
-      <div class="det-cell">${tj && (!sj || tj.id !== sj.id) ? detJobCard(tj,'T') : (sj && tj && tj.id===sj.id ? '<div class="det-empty" style="font-size:10px;color:var(--muted)">↑ same</div>' : '<div class="det-empty">Free</div>')}</div>
+      ${showT ? `<div class="det-cell">${tj && (!sj || tj.id !== sj.id) ? detJobCard(tj,'T') : (sj && tj && tj.id===sj.id ? '<div class="det-empty" style="font-size:10px;color:var(--muted)">↑ same</div>' : '<div class="det-empty">Free</div>')}</div>` : ''}
       <div class="det-cell">${cj ? detJobCard(cj,'C') : '<div class="det-empty">Free</div>'}</div>
     </div>`;
   }
@@ -7047,7 +7065,7 @@ async function tsLoadHolidays(from, to, workedTechs) {
     sbRaw('GET','jobs',null,`?source=eq.Holiday&archived=eq.false&booking_date=gte.${from}&booking_date=lte.${to}&select=booking_date,assigned_tech,customer_name`)
   ]);
   const colFor = { Shaun:'S', Charles:'C', Tony:'T' };
-  const staffNames = (typeof STAFF_MEMBERS !== 'undefined' ? STAFF_MEMBERS : []).map(s => s.name);
+  const staffNames = (typeof STAFF_MEMBERS !== 'undefined' ? STAFF_MEMBERS : []).filter(s => !s.left).map(s => s.name);
   const names = new Set([...workedTechs, ...staffNames, ...(reqs||[]).map(r => r.tech_name).filter(Boolean)]);
   const out = {};
   const add = (tech, date, kind, label) => {
@@ -7064,6 +7082,7 @@ async function tsLoadHolidays(from, to, workedTechs) {
       if (!workedTechs.has(n) && !staffNames.includes(n)) return;
       const st = (typeof STAFF_MEMBERS !== 'undefined' ? STAFF_MEMBERS : []).find(x => x.name === n);
       if (st && st.firstYearStart && bh.date < st.firstYearStart) return;
+      if (st && st.left && bh.date > st.left) return;
       add(n, bh.date, 'bh', bh.name);
     });
   });
@@ -7092,7 +7111,7 @@ async function tsLoadHolidays(from, to, workedTechs) {
     });
   });
   const result = {};
-  Object.entries(out).forEach(([n, byDate]) => { result[n] = Object.values(byDate).sort((x,y) => x.date.localeCompare(y.date)); });
+  Object.entries(out).filter(([n]) => !isLeftStaff(n)).forEach(([n, byDate]) => { result[n] = Object.values(byDate).sort((x,y) => x.date.localeCompare(y.date)); });
   return result;
 }
 
@@ -7121,8 +7140,8 @@ async function loadAdminTs() {
   content.innerHTML = '<div style="text-align:center;color:var(--muted);padding:40px">Loading...</div>';
   try {
     const techQ = _tsTechFilter !== 'all' ? `&tech_name=eq.${encodeURIComponent(_tsTechFilter)}` : '';
-    const rows = await sbRaw('GET','time_entries',null,
-      `?date=gte.${from}&date=lte.${to}${techQ}&order=tech_name.asc,date.asc`) || [];
+    const rows = (await sbRaw('GET','time_entries',null,
+      `?date=gte.${from}&date=lte.${to}${techQ}&order=tech_name.asc,date.asc`) || []).filter(r => !isLeftStaff(r.tech_name));   // people who have left don't appear on timesheets
     // Group clock entries by tech
     const byTech = {};
     rows.forEach(r => {
@@ -7306,10 +7325,10 @@ async function clearNeedsCheck(id) {
 // ═══════════════════════════════════════════════════════════
 const JOB_STAGES = [
   { key:'strip',  label:'Strip',  icon:'🔧', who:['Shaun','Charles'] },
-  { key:'panel',  label:'Panel',  icon:'🔨', who:['Shaun','Tony'] },
-  { key:'paint',  label:'Paint',  icon:'🎨', who:['Shaun','Charles','Tony'] },
+  { key:'panel',  label:'Panel',  icon:'🔨', who:['Shaun','Charles'] },
+  { key:'paint',  label:'Paint',  icon:'🎨', who:['Shaun','Charles'] },
   { key:'fit',    label:'Fit',    icon:'🔩', who:['Shaun','Charles'] },
-  { key:'polish', label:'Polish', icon:'✨', who:['Shaun','Charles','Tony'] },
+  { key:'polish', label:'Polish', icon:'✨', who:['Shaun','Charles'] },
   { key:'qc',     label:'QC',     icon:'✅', who:['Shaun'] }
 ];
 // Workshop jobs created from this date get all stages by default (untick any not needed).
@@ -7417,6 +7436,7 @@ function stagesInner(jobId) {
     const me = currentProfile?.full_name || '';
     const names = m.who.slice();
     if (me && !names.includes(me)) names.unshift(me);
+    if (askRow.assigned_to && !names.includes(askRow.assigned_to)) names.push(askRow.assigned_to);
     const def = askRow.assigned_to || (names.includes(me) ? me : names[0]);
     ask = `<div class="stg-ask"><div style="font-size:12px;font-weight:700;margin-bottom:6px">${m.icon} ${m.label} — who did this stage?</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
@@ -7632,7 +7652,7 @@ function stagesPrintBlock(jobId) {
 }
 
 // ── Planned day, diary chips, Workshop view and "my stages" ──
-const WS_PEOPLE = ['Shaun', 'Charles', 'Tony'];
+const WS_PEOPLE = ['Shaun', 'Charles'];   // Tony has left; wsPeople() still adds him back as a column wherever a stage carries his name
 let _ws = { mode: 'week', weekStart: null, day: null, sel: null };
 
 function stageIsNextOpen(jobId, r) {
@@ -7999,6 +8019,8 @@ function setTechCheckboxes(fieldId, value) {
   document.querySelectorAll(`#${fieldId}_cbg input`).forEach(c => {
     c.checked = value.includes(c.value);
   });
+  // Tony has left: his tick-box is hidden, but shown again if this job is already his so saving never drops him
+  document.querySelectorAll(`#${fieldId}_cbg .tech-former`).forEach(l => { l.style.display = /tony/i.test(value) ? '' : 'none'; });
   const hidden = document.getElementById(fieldId);
   if (hidden) hidden.value = value;
 }
@@ -8432,10 +8454,12 @@ async function populateBankHolidays(year) {
 // ═══════════════════════════════════════════════════════════
 // STAFF PORTAL
 // ═══════════════════════════════════════════════════════════
+function isLeftStaff(n) { return (typeof STAFF_MEMBERS !== 'undefined' ? STAFF_MEMBERS : []).some(s => s.left && s.name === n); }
 const STAFF_MEMBERS = [
   { name: 'Charles', col: 'C', color: 'var(--amber)', bg: 'var(--amber-bg)', txt: 'var(--amber-txt)', entitlement: 28, startDate: null },
   { name: 'Tony',    col: 'T', color: 'var(--tony)',  bg: 'var(--tony-bg)',   txt: 'var(--tony-txt)',  entitlement: 28, startDate: null,
-    firstYearEntitlement: 13, firstYearStart: '2026-05-05', firstYearEnd: '2026-12-31' }
+    firstYearEntitlement: 13, firstYearStart: '2026-05-05', firstYearEnd: '2026-12-31',
+    left: '2026-11-13' }   // last day — no longer shown as current staff, no bank holidays credited after this
 ];
 
 // Get entitlement for a staff member in the current calendar year
@@ -8483,7 +8507,7 @@ async function renderStaffPortal() {
     let html = '';
 
     // ── Staff cards ──────────────────────────────────────────
-    STAFF_MEMBERS.forEach(staff => {
+    STAFF_MEMBERS.filter(s => !s.left).forEach(staff => {
       // Holidays — only count requests that actually fall within this calendar
       // year (a 2027 booking shouldn't deduct from 2026's allowance)
       const myHols = (holReqs||[]).filter(r => r.tech_name === staff.name && (r.from_date||'').startsWith(String(calYear)));
