@@ -9186,9 +9186,9 @@ function mkInsert(tok) { const ta = document.getElementById('mkText'); const a =
 async function mkLoadNames() {
   if (mk.names && Date.now() - mk.namesAt < 600000) return;
   try {
-    const rows = await sbRaw('GET', 'jobs', null, '?select=customer_name,customer_phone,vehicle&customer_phone=not.is.null&order=id.desc&limit=5000');
+    const rows = await sbRaw('GET', 'jobs', null, '?select=customer_name,customer_phone,customer_email,customer_address,vehicle&customer_phone=not.is.null&order=id.desc&limit=5000');
     const m = new Map();
-    (rows || []).forEach(j => { const p = mkNorm(j.customer_phone); if (p && !m.has(p)) m.set(p, { name: j.customer_name || '', vehicle: j.vehicle || '' }); });
+    (rows || []).forEach(j => { const p = mkNorm(j.customer_phone); if (p && !m.has(p)) m.set(p, { name: j.customer_name || '', vehicle: j.vehicle || '', email: j.customer_email || '', address: j.customer_address || '' }); });
     mk.names = m; mk.namesAt = Date.now();
   } catch (e) { mk.names = mk.names || new Map(); }
 }
@@ -9229,13 +9229,59 @@ function mkPaintInbox() {
       <span style="font-size:11px;color:var(--muted);flex-shrink:0">${mkWhen(last.created_at)}</span></div>`;
     if (!open) return `<div style="border-bottom:1px solid var(--border)">${head}</div>`;
     const bubbles = t.msgs.map(m => m.kind !== 'reply' ? `<div style="text-align:center;font-size:11px;color:var(--muted);margin:4px 0">${m.kind === 'stop' ? '🛑 Texted “' + mkEsc(m.body) + '” — opted out of marketing' : '✅ Texted “' + mkEsc(m.body) + '” — back on the list'} · ${mkWhen(m.created_at)}</div>`
-      : `<div style="display:flex;justify-content:${m.direction === 'out' ? 'flex-end' : 'flex-start'};margin:4px 0"><div style="max-width:78%;padding:7px 10px;border-radius:12px;font-size:13px;white-space:pre-wrap;word-break:break-word;background:${m.direction === 'out' ? 'var(--blue,#2563eb)' : 'var(--surface2)'};color:${m.direction === 'out' ? '#fff' : 'inherit'}">${mkEsc(m.body)}<div style="font-size:10px;opacity:.7;margin-top:2px">${mkWhen(m.created_at)}</div></div></div>`).join('');
+      : `<div class="mk-bub" style="display:flex;gap:6px;align-items:center;justify-content:${m.direction === 'out' ? 'flex-end' : 'flex-start'};margin:4px 0">${m.direction === 'out' ? `<span class="mk-x" title="Delete this message" style="cursor:pointer;color:var(--muted);font-size:12px" onclick="mkDelMsg(${m.id})">✕</span>` : ''}<div style="max-width:78%;padding:7px 10px;border-radius:12px;font-size:13px;white-space:pre-wrap;word-break:break-word;background:${m.direction === 'out' ? 'var(--blue,#2563eb)' : 'var(--surface2)'};color:${m.direction === 'out' ? '#fff' : 'inherit'}">${mkEsc(m.body)}<div style="font-size:10px;opacity:.7;margin-top:2px">${mkWhen(m.created_at)}</div></div>${m.direction === 'in' ? `<span class="mk-x" title="Delete this message" style="cursor:pointer;color:var(--muted);font-size:12px" onclick="mkDelMsg(${m.id})">✕</span>` : ''}</div>`).join('');
     const stopped = mk.optSet && mk.optSet.has(t.phone);
-    return `<div style="border-bottom:1px solid var(--border)">${head}<div style="padding:4px 0 10px 16px">${bubbles}
+    const made = mk.madeJobs && mk.madeJobs[t.phone];
+    const actions = `<div class="mk-row" style="margin-top:10px">${made ? `<button class="btn-secondary" onclick="mkOpenJob(${made})">✓ Job created — open it</button>` : `<button class="btn-primary" style="width:auto;padding:7px 14px" onclick="mkCreateJob('${mkEsc(t.phone)}')">➕ Create new job</button>`}<button class="btn-secondary" style="color:var(--red)" onclick="mkDelThread('${mkEsc(t.phone)}')">🗑 Delete conversation</button></div>`;
+    return `<div style="border-bottom:1px solid var(--border)">${head}<div style="padding:4px 0 10px 16px">${bubbles}${actions}
       ${stopped ? '<div style="font-size:12px;color:var(--red);margin-top:6px">This number has opted out, so replies are switched off. Phone them instead.</div>'
       : `<div class="mk-row" style="margin-top:8px"><input class="msel" id="mkReplyIn" style="flex:1;min-width:180px" placeholder="Reply to ${mkEsc(who.name || t.phone)}…" onkeydown="if(event.key==='Enter')mkReply('${mkEsc(t.phone)}')"><button class="btn-secondary" onclick="mkReply('${mkEsc(t.phone)}')">Send reply</button>${mkNorm(t.phone) ? `<a class="btn-secondary" style="text-decoration:none" href="tel:${mkEsc(t.phone)}">Call</a>` : ''}</div>`}</div></div>`;
   }).join('');
 }
+
+async function mkDelMsg(id) {
+  if (!confirm('Delete this message?\n\nThis can’t be undone.')) return;
+  try {
+    await sbRaw('DELETE', 'sms_inbox', null, '?id=eq.' + id);
+    mk.inbox = mk.inbox.filter(m => m.id !== id);
+    mkSetUnread(mk.inbox.filter(m => m.direction === 'in' && m.kind === 'reply' && !m.read_at).length); mkPaintInbox();
+  } catch (e) { showToast('Could not delete: ' + e.message); }
+}
+async function mkDelThread(phone) {
+  const n = mk.inbox.filter(m => m.phone === phone).length;
+  if (!confirm('Delete this whole conversation (' + n + ' message' + (n === 1 ? '' : 's') + ') with ' + phone + '?\n\nThis can’t be undone. If they texted STOP, they stay opted out.')) return;
+  try {
+    await sbRaw('DELETE', 'sms_inbox', null, '?phone=eq.' + encodeURIComponent(phone));
+    mk.inbox = mk.inbox.filter(m => m.phone !== phone); if (mk.openThread === phone) mk.openThread = null;
+    mkSetUnread(mk.inbox.filter(m => m.direction === 'in' && m.kind === 'reply' && !m.read_at).length); mkPaintInbox(); showToast('Conversation deleted');
+  } catch (e) { showToast('Could not delete: ' + e.message); }
+}
+// Turn a text conversation into a job card (status "needs quote"); Chloe then adds photos and sends it for approval as normal
+async function mkCreateJob(phone) {
+  if (mk.creating) return;
+  if (mk.madeJobs && mk.madeJobs[phone]) { mkOpenJob(mk.madeJobs[phone]); return; }
+  const who = (mk.names && mk.names.get(phone)) || {};
+  const msgs = mk.inbox.filter(m => m.phone === phone && m.direction === 'in' && m.kind === 'reply').sort((a, b) => a.id - b.id).slice(-6);
+  if (!msgs.length) { showToast('No customer messages to copy'); return; }
+  const shown = phone.replace(/^\+44/, '0');
+  if (!confirm('Create a new job for ' + (who.name || shown) + '?' + (who.name ? '' : '\n\nThis number isn’t in the CRM yet, so the job will be named with the number — edit the name on the job.'))) return;
+  mk.creating = true;
+  try {
+    const notes = 'Enquiry by text message:\n' + msgs.map(m => '[' + mkWhen(m.created_at) + '] ' + m.body).join('\n');
+    const res = await sbRaw('POST', 'jobs', {
+      customer_name: who.name || ('New enquiry ' + shown), customer_phone: normalisePhone(phone) || shown,
+      customer_email: who.email || null, customer_address: who.address || null, vehicle: who.vehicle || null,
+      job_location: 'workshop', source: 'other', status: 'pending', notes, archived: false
+    });
+    const job = Array.isArray(res) ? res[0] : res;
+    mk.madeJobs = mk.madeJobs || {}; if (job && job.id) mk.madeJobs[phone] = job.id;
+    showToast('✓ Job created — it’s in Jobs, waiting for a quote');
+    await loadJobs(); mkPaintInbox();
+  } catch (e) { showToast('Could not create the job: ' + e.message); }
+  mk.creating = false;
+}
+function mkOpenJob(id) { switchTab('jobs'); setFilter('all'); setTimeout(() => { const el = document.getElementById('jc-' + id); if (el) { el.classList.add('open'); el.scrollIntoView({ block: 'center' }); } }, 300); }
+
 async function mkOpenThread(phone) {
   mk.openThread = mk.openThread === phone ? null : phone; mkPaintInbox();
   if (!mk.openThread) return;
