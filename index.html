@@ -2756,6 +2756,12 @@ async function renderHomeAttention() {
       </div>
       <span class="badge" style="background:#fee2e2;color:#991b1b;flex-shrink:0">Action needed</span>
     </div>`);
+  if (currentProfile && currentProfile.role === 'admin' && !currentProfile.fallback && mk.unread) items.push(`
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;margin-bottom:8px" onclick="switchTab('marketing')">
+      <div style="width:28px;height:28px;background:var(--amber-bg);border-radius:var(--radius);display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0">💬</div>
+      <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--txt)">${mk.unread} new text repl${mk.unread>1?'ies':'y'}</div><div style="font-size:11px;color:var(--muted)">Marketing › Replies</div></div>
+      <span class="badge" style="background:var(--amber-bg);color:var(--amber-txt)">Read</span>
+    </div>`);
   // Unread SMS replies
   const unreadSms = allJobs.filter(j => j.sms_unread);
   if (unreadSms.length) items.push(`
@@ -9000,7 +9006,7 @@ const MK_TEMPLATES = [
   { label: 'Thanks + pass it on', text: "Hi {first_name}, thanks again for choosing Auto Bodyworx for your {vehicle}. If a friend or family member needs bodywork or a scuff repair, we'd love to help them too - call " + MK_PHONE + "." },
   { label: 'Winter check', text: "Hi {first_name}, Auto Bodyworx here. Winter roads cause dents and scrapes - if your {vehicle} has picked up any damage, call " + MK_PHONE + " for a free quote." }
 ];
-let mk = { contacts: [], optouts: [], optSet: new Set(), recentSet: new Set(), campaigns: [], counts: {}, sel: new Set(), loaded: false, loading: false, setup: false, age: 'all', q: '', text: '', name: '', run: null };
+let mk = { contacts: [], optouts: [], optSet: new Set(), recentSet: new Set(), campaigns: [], counts: {}, sel: new Set(), inbox: [], inboxOk: true, openThread: null, names: null, namesAt: 0, unread: 0, loaded: false, loading: false, setup: false, age: 'all', q: '', text: '', name: '', run: null };
 
 function mkNorm(raw) {
   if (raw === null || raw === undefined) return null;
@@ -9021,7 +9027,7 @@ function mkRenderText(t, c) {
     .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').trim();
 }
 function mkSite() { return location.protocol === 'https:' ? location.origin : 'https://panelprocrm.netlify.app'; }
-function mkFooter() { return '\nAuto Bodyworx. Opt out: ' + mkSite() + '/u/' + 'x'.repeat(39); }
+function mkFooter() { return '\nAuto Bodyworx. Txt STOP to opt out'; }
 const MK_GSM = /^[A-Za-z0-9 \r\n@£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ!"#¤%&'()*+,\-.\/:;<=>?¡ÄÖÑÜ§¿äöñüà^{}\\\[~\]|€]*$/;
 function mkSms(t) {
   const gsm = MK_GSM.test(t); const len = gsm ? t.replace(/[\^{}\\\[~\]|€]/g, '$&$&').length : [...t].length;
@@ -9036,8 +9042,9 @@ async function renderMarketing() {
     try { mk.testPhone = localStorage.getItem('mk_test_phone') || ''; } catch (e) { mk.testPhone = ''; }
     root.innerHTML = `
       <div style="margin-bottom:12px"><div style="font-size:18px;font-weight:800">Marketing</div>
-        <div style="font-size:12px;color:var(--muted);line-height:1.5">Text your past customers. Every text carries “Auto Bodyworx” and a personal opt-out link automatically. Only customers with a completed job are included; anyone who opts out, or was texted in the last ${MK_GAP_DAYS} days, is skipped. Texts only go out 8am–8pm.</div></div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.5">Text your past customers. Every text ends “Auto Bodyworx. Txt STOP to opt out” automatically; anyone who replies STOP is opted out for you. Only customers with a completed job are included; anyone who opts out, or was texted in the last ${MK_GAP_DAYS} days, is skipped. Texts only go out 8am–8pm.</div></div>
       <div id="mkWarn"></div>
+      <div class="mk-card" id="mkInboxCard"><div class="mk-h">Replies <span id="mkInboxCount"></span></div><div id="mkInbox"></div></div>
       <div class="mk-card"><div class="mk-h">1 · Who to text</div>
         <div class="mk-row">
           <select class="msel" style="width:auto" onchange="mk.age=this.value;mkPaintList()"><option value="all">All past customers</option><option value="12m">Last job in the past 12 months</option><option value="older">Last job over 12 months ago</option></select>
@@ -9063,6 +9070,7 @@ async function renderMarketing() {
     document.getElementById('mkText').value = mk.text;
     mkPaintPreview(); mkPaintList();
   }
+  mkLoadInbox();
   await mkLoad();
 }
 
@@ -9158,7 +9166,7 @@ function mkPaintOpt() {
   const el = document.getElementById('mkOpt'); if (!el) return;
   el.innerHTML = `<div class="mk-row"><input class="msel" id="mkOptIn" style="width:200px" placeholder="Mobile to stop texting"><button class="btn-secondary" onclick="mkAddOpt()">Add</button>
     <span style="font-size:11px;color:var(--muted)">Use this if someone asks you to stop by phone or in person.</span></div>
-    ${mk.optouts.length ? `<div style="font-size:12px">${mk.optouts.map(o => `<div style="display:flex;gap:10px;padding:3px 0;border-bottom:1px solid var(--border)"><span style="width:130px">${mkEsc(o.phone)}</span><span style="color:var(--muted);flex:1">${o.source === 'link' ? 'Clicked opt-out link' : 'Added by you'} · ${mkDate(o.opted_out_at)}</span><span style="cursor:pointer;color:var(--muted)" title="Remove (only if they asked to be texted again)" onclick="mkRemoveOpt('${mkEsc(o.phone)}')">✕</span></div>`).join('')}</div>` : '<div style="font-size:12px;color:var(--muted)">Nobody has opted out yet.</div>'}`;
+    ${mk.optouts.length ? `<div style="font-size:12px">${mk.optouts.map(o => `<div style="display:flex;gap:10px;padding:3px 0;border-bottom:1px solid var(--border)"><span style="width:130px">${mkEsc(o.phone)}</span><span style="color:var(--muted);flex:1">${o.source === 'reply' ? 'Replied STOP' : o.source === 'link' ? 'Clicked opt-out link' : 'Added by you'} · ${mkDate(o.opted_out_at)}</span><span style="cursor:pointer;color:var(--muted)" title="Remove (only if they asked to be texted again)" onclick="mkRemoveOpt('${mkEsc(o.phone)}')">✕</span></div>`).join('')}</div>` : '<div style="font-size:12px;color:var(--muted)">Nobody has opted out yet.</div>'}`;
 }
 function mkPaintHist() {
   const el = document.getElementById('mkHist'); if (!el) return;
@@ -9172,6 +9180,93 @@ function mkSelAll() { mkFiltered().forEach(c => { if (c.status === 'ok') mk.sel.
 function mkSelNone() { mk.sel.clear(); mkPaintList(); mkPaintPreview(); }
 function mkUseTemplate(i) { mk.text = MK_TEMPLATES[i].text; document.getElementById('mkText').value = mk.text; mkPaintPreview(); }
 function mkInsert(tok) { const ta = document.getElementById('mkText'); const a = ta.selectionStart || ta.value.length, b = ta.selectionEnd || a; ta.value = ta.value.slice(0, a) + tok + ta.value.slice(b); mk.text = ta.value; ta.focus(); ta.selectionStart = ta.selectionEnd = a + tok.length; mkPaintPreview(); }
+
+
+/* ───── Text replies inbox (Twilio → sms-inbound function → sms_inbox table) ───── */
+async function mkLoadNames() {
+  if (mk.names && Date.now() - mk.namesAt < 600000) return;
+  try {
+    const rows = await sbRaw('GET', 'jobs', null, '?select=customer_name,customer_phone,vehicle&customer_phone=not.is.null&order=id.desc&limit=5000');
+    const m = new Map();
+    (rows || []).forEach(j => { const p = mkNorm(j.customer_phone); if (p && !m.has(p)) m.set(p, { name: j.customer_name || '', vehicle: j.vehicle || '' }); });
+    mk.names = m; mk.namesAt = Date.now();
+  } catch (e) { mk.names = mk.names || new Map(); }
+}
+async function mkLoadInbox() {
+  try {
+    mk.inbox = await sbRaw('GET', 'sms_inbox', null, '?select=*&order=id.desc&limit=400') || []; mk.inboxOk = true;
+    await mkLoadNames();
+  } catch (e) { mk.inboxOk = false; mk.inbox = []; }
+  mkSetUnread(mk.inbox.filter(m => m.direction === 'in' && m.kind === 'reply' && !m.read_at).length);
+  mkPaintInbox();
+}
+function mkSetUnread(n) {
+  mk.unread = n;
+  const t = document.getElementById('t-marketing'); if (!t) return;
+  let b = t.querySelector('.mk-badge');
+  if (!n) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('span'); b.className = 'mk-badge'; b.style.cssText = 'background:var(--red,#dc2626);color:#fff;font-size:10px;font-weight:700;border-radius:9px;padding:1px 6px;margin-left:5px'; t.appendChild(b); }
+  b.textContent = n;
+}
+function mkThreads() {
+  const by = new Map();
+  [...mk.inbox].reverse().forEach(m => { const t = by.get(m.phone) || { phone: m.phone, msgs: [], unread: 0 }; t.msgs.push(m); if (m.direction === 'in' && m.kind === 'reply' && !m.read_at) t.unread++; by.set(m.phone, t); });
+  return [...by.values()].sort((a, b) => (b.msgs[b.msgs.length - 1].created_at).localeCompare(a.msgs[a.msgs.length - 1].created_at));
+}
+const mkWhen = d => { const x = new Date(d), n = new Date(); const t = x.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); return x.toDateString() === n.toDateString() ? t : x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' + t; };
+function mkPaintInbox() {
+  const el = document.getElementById('mkInbox'); if (!el) return;
+  const cnt = document.getElementById('mkInboxCount'); if (cnt) cnt.innerHTML = mk.unread ? `<span class="mk-chip bad">${mk.unread} new</span>` : '';
+  if (!mk.inboxOk) { el.innerHTML = '<div class="sc-warn"><b>One-off setup needed:</b> run <b>sms-inbox.sql</b> in Supabase (SQL Editor), then point your Twilio number at the sms-inbound function. Until then replies only show in Twilio.</div>'; return; }
+  const th = mkThreads();
+  if (!th.length) { el.innerHTML = '<div style="font-size:12px;color:var(--muted)">No replies yet. When a customer texts your Twilio number back, it appears here.</div>'; return; }
+  el.innerHTML = th.slice(0, 40).map(t => {
+    const last = t.msgs[t.msgs.length - 1], who = (mk.names && mk.names.get(t.phone)) || {}, open = mk.openThread === t.phone;
+    const head = `<div style="display:flex;gap:8px;align-items:center;cursor:pointer;padding:7px 0" onclick="mkOpenThread('${mkEsc(t.phone)}')">
+      <span style="width:8px;height:8px;border-radius:50%;flex-shrink:0;background:${t.unread ? 'var(--red,#dc2626)' : 'transparent'}"></span>
+      <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:${t.unread ? 800 : 600}">${mkEsc(who.name || 'Unknown number')} <span style="font-weight:400;color:var(--muted);font-size:11px">${mkEsc(t.phone)}${who.vehicle ? ' · ' + mkEsc(who.vehicle) : ''}</span></div>
+      <div style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${last.direction === 'out' ? 'You: ' : ''}${mkEsc(last.body)}</div></div>
+      <span style="font-size:11px;color:var(--muted);flex-shrink:0">${mkWhen(last.created_at)}</span></div>`;
+    if (!open) return `<div style="border-bottom:1px solid var(--border)">${head}</div>`;
+    const bubbles = t.msgs.map(m => m.kind !== 'reply' ? `<div style="text-align:center;font-size:11px;color:var(--muted);margin:4px 0">${m.kind === 'stop' ? '🛑 Texted “' + mkEsc(m.body) + '” — opted out of marketing' : '✅ Texted “' + mkEsc(m.body) + '” — back on the list'} · ${mkWhen(m.created_at)}</div>`
+      : `<div style="display:flex;justify-content:${m.direction === 'out' ? 'flex-end' : 'flex-start'};margin:4px 0"><div style="max-width:78%;padding:7px 10px;border-radius:12px;font-size:13px;white-space:pre-wrap;word-break:break-word;background:${m.direction === 'out' ? 'var(--blue,#2563eb)' : 'var(--surface2)'};color:${m.direction === 'out' ? '#fff' : 'inherit'}">${mkEsc(m.body)}<div style="font-size:10px;opacity:.7;margin-top:2px">${mkWhen(m.created_at)}</div></div></div>`).join('');
+    const stopped = mk.optSet && mk.optSet.has(t.phone);
+    return `<div style="border-bottom:1px solid var(--border)">${head}<div style="padding:4px 0 10px 16px">${bubbles}
+      ${stopped ? '<div style="font-size:12px;color:var(--red);margin-top:6px">This number has opted out, so replies are switched off. Phone them instead.</div>'
+      : `<div class="mk-row" style="margin-top:8px"><input class="msel" id="mkReplyIn" style="flex:1;min-width:180px" placeholder="Reply to ${mkEsc(who.name || t.phone)}…" onkeydown="if(event.key==='Enter')mkReply('${mkEsc(t.phone)}')"><button class="btn-secondary" onclick="mkReply('${mkEsc(t.phone)}')">Send reply</button>${mkNorm(t.phone) ? `<a class="btn-secondary" style="text-decoration:none" href="tel:${mkEsc(t.phone)}">Call</a>` : ''}</div>`}</div></div>`;
+  }).join('');
+}
+async function mkOpenThread(phone) {
+  mk.openThread = mk.openThread === phone ? null : phone; mkPaintInbox();
+  if (!mk.openThread) return;
+  const ids = mk.inbox.filter(m => m.phone === phone && m.direction === 'in' && !m.read_at).map(m => m.id);
+  if (!ids.length) return;
+  const now = new Date().toISOString();
+  try {
+    await sbRaw('PATCH', 'sms_inbox', { read_at: now }, '?id=in.(' + ids.join(',') + ')');
+    mk.inbox.forEach(m => { if (ids.includes(m.id)) m.read_at = now; });
+    mkSetUnread(mk.inbox.filter(m => m.direction === 'in' && m.kind === 'reply' && !m.read_at).length); mkPaintInbox();
+  } catch (e) { showToast('Could not mark as read: ' + e.message); }
+}
+async function mkReply(phone) {
+  const el = document.getElementById('mkReplyIn'); const text = (el && el.value || '').trim();
+  if (!text) { showToast('Write a reply first'); return; }
+  try { await mkCall({ action: 'reply', to: phone, text }); showToast('✓ Reply sent'); await mkLoadInbox(); }
+  catch (e) { showToast(e.message); }
+}
+// Light background check so the Marketing tab shows a red number when someone texts back
+let mkLastUnread = 0;
+async function mkPollUnread() {
+  try {
+    if (document.visibilityState !== 'visible' || !currentProfile || currentProfile.role !== 'admin' || currentProfile.fallback) return;
+    const rows = await sbRaw('GET', 'sms_inbox', null, '?select=id&direction=eq.in&kind=eq.reply&read_at=is.null&limit=100');
+    const n = (rows || []).length;
+    if (n > mkLastUnread) showToast('💬 New text reply — see Marketing › Replies');
+    mkLastUnread = n; mkSetUnread(n);
+    if (document.getElementById('mkInbox') && document.getElementById('pg-marketing') && document.getElementById('pg-marketing').offsetParent) mkLoadInbox();
+  } catch (e) { /* table not set up yet — stay quiet */ }
+}
+setTimeout(mkPollUnread, 8000); setInterval(mkPollUnread, 90000);
 
 async function mkAddOpt() {
   const el = document.getElementById('mkOptIn'); const ph = mkNorm(el && el.value);
