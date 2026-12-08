@@ -680,7 +680,7 @@ details.sc-how summary{cursor:pointer;font-weight:600}
       <div class="ttab" id="t-quote" onclick="switchTab('quote')">New quote</div>
       <div class="ttab" id="t-tech" onclick="switchTab('tech')">My repairs</div>
       <div class="ttab role-admin" id="t-staff" onclick="switchTab('staff')">Staff</div>
-      <div class="ttab role-admin role-admin_staff" id="t-analytics" onclick="switchTab('analytics')">Analytics</div>
+      <div class="ttab role-admin" id="t-analytics" onclick="switchTab('analytics')">Analytics</div>
       <div class="ttab role-admin" id="t-scorecard" onclick="switchTab('scorecard')">Scorecard</div>
       <div class="ttab" id="t-customers" onclick="switchTab('customers')">Customers</div>
       <div class="ttab role-admin" id="t-settings" onclick="switchTab('settings')">Settings</div>
@@ -736,7 +736,7 @@ details.sc-how summary{cursor:pointer;font-weight:600}
   </div>
 
   <!-- ANALYTICS PAGE -->
-  <div class="page role-admin role-admin_staff" id="pg-analytics">
+  <div class="page role-admin" id="pg-analytics">
     <div class="page-wrap">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
         <div style="font-size:20px;font-weight:800;color:var(--txt)">Analytics</div>
@@ -2356,18 +2356,23 @@ async function initApp() {
     } else {
       // Fallback: derive from email
       currentProfile = {
-        role: em.includes('charleshurst') ? 'tech' : em.includes('admin@') ? 'admin_staff' : 'admin',
-        full_name: em.includes('charleshurst') ? 'Charles' : em.includes('admin@') ? 'Chloe' : 'Shaun'
+        role: em.includes('charleshurst') ? 'tech' : em.includes('admin@') ? 'admin_staff' : 'tech',
+        full_name: em.includes('charleshurst') ? 'Charles' : em.includes('admin@') ? 'Chloe' : '',
+        fallback: true
       };
     }
   } catch(e) {
     const emFb = (currentUser.email || currentUser.user?.email || '').toLowerCase();
     currentProfile = {
-      role: emFb.includes('charleshurst') ? 'tech' : emFb.includes('admin@') ? 'admin_staff' : 'admin',
-      full_name: emFb.includes('charleshurst') ? 'Charles' : emFb.includes('admin@') ? 'Chloe' : 'Shaun'
+      role: emFb.includes('charleshurst') ? 'tech' : emFb.includes('admin@') ? 'admin_staff' : 'tech',
+      full_name: emFb.includes('charleshurst') ? 'Charles' : emFb.includes('admin@') ? 'Chloe' : '',
+      fallback: true
     };
   }
 
+  if (currentProfile && currentProfile.fallback && currentProfile.role === 'tech' && !(currentUser.email || '').toLowerCase().includes('charleshurst')) {
+    setTimeout(() => showToast('Could not confirm your access — refresh the page. If this keeps happening, tell Shaun.'), 800);
+  }
   // Show app, hide login
   document.getElementById('loginScreen').style.display = 'none';
   document.getElementById('appShell').classList.add('show');
@@ -2446,6 +2451,7 @@ function updateHomeGreeting() {
 // NAVIGATION
 // ═══════════════════════════════════════════════════════════
 function switchTab(t) {
+  if (['analytics','scorecard','staff','settings'].includes(t) && currentProfile?.role !== 'admin') { showToast('That area is for the owner only'); return; }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('on'));
   document.querySelectorAll('.ttab').forEach(b => b.classList.remove('on'));
   const pg = document.getElementById('pg-' + t);
@@ -2813,8 +2819,27 @@ async function renderHomeAttention() {
     </div>`);
   }
 
+  // Enquiry import health (owner only): red card if it has stopped, quiet line when it's fine
+  let healthLine = '';
+  if (currentProfile?.role === 'admin') {
+    try {
+      const hr = await sbRaw('GET', 'system_health', null, '?key=eq.enquiry-import&limit=1');
+      const h = hr && hr[0];
+      const okAt = h && h.last_ok_at ? new Date(h.last_ok_at).getTime() : 0;
+      const mins = okAt ? Math.round((Date.now() - okAt) / 60000) : null;
+      if (!h || mins === null || mins > 20) {
+        const since = okAt ? new Date(okAt).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : 'it has never reported';
+        items.unshift(`<div style="background:#fef2f2;border:2px solid #ef4444;border-radius:var(--radius-lg);padding:12px 14px;margin-bottom:8px">
+          <div style="font-size:13px;font-weight:700;color:#991b1b">⚠ HubSpot enquiries are not arriving</div>
+          <div style="font-size:12px;color:var(--txt2);margin-top:3px">Last good check: ${esc(since)}.${h && h.last_error ? ' Error: ' + esc(h.last_error) : ''} Check Netlify → Logs → Functions → enquiry-import.</div></div>`);
+      } else {
+        healthLine = `<div style="font-size:11px;color:var(--muted);padding:6px 2px">✓ HubSpot enquiries last checked ${mins <= 0 ? 'just now' : mins + ' min ago'}</div>`;
+      }
+    } catch (e) { /* health table not set up yet — stay quiet */ }
+  }
+
   if (!items.length) items.push(`<div style="font-size:13px;color:var(--muted);padding:8px 0">All clear — nothing needs attention right now ✓</div>`);
-  el.innerHTML = items.join('');
+  el.innerHTML = items.join('') + healthLine;
 }
 
 function renderHomeToday() {

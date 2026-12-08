@@ -20,3 +20,6 @@
 
 [functions."enquiry-import"]
   schedule = "*/5 * * * *"
+
+[functions."health-check"]
+  schedule = "*/15 * * * *"
