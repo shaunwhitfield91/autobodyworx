@@ -2,7 +2,7 @@
 // The browser sends small batches of people; everything is re-checked HERE before a text goes out:
 //  - caller must be the admin   - number must belong to a past customer in the CRM
 //  - not opted out              - not texted by marketing in the last N days
-//  - only 8am-8pm UK time       - every text carries the business name + a personal opt-out link
+//  - only 8am-8pm UK time       - every text carries the business name + "Txt STOP to opt out"
 const L = require('./marketing-lib');
 
 const SUPABASE_URL = 'https://isxycoxqlummscxmdckj.supabase.co';
@@ -66,6 +66,25 @@ exports.handler = async (event) => {
   if (!user) return json(403, { error: 'Marketing is for the owner only (or your login has expired — refresh and try again)' });
 
   let body; try { body = JSON.parse(event.body || '{}'); } catch (e) { return json(400, { error: 'Bad request' }); }
+  // ── Reply to someone who texted in (owner only; only to numbers that have texted us, never to opted-out numbers) ──
+  if (body.action === 'reply') {
+    const to = L.normalisePhone(body.to) || String(body.to || '');
+    const text = String(body.text || '').trim();
+    if (!to || !text) return json(400, { error: 'Write a reply first' });
+    if (text.length > 480) return json(400, { error: 'Reply is too long (480 characters max)' });
+    const had = await (await fetch(`${SUPABASE_URL}/rest/v1/sms_inbox?phone=eq.${encodeURIComponent(to)}&direction=eq.in&select=id&limit=1`, { headers: H })).json();
+    if (!Array.isArray(had)) return json(502, { error: 'Could not check the inbox — has sms-inbox.sql been run?' });
+    if (!had.length) return json(400, { error: 'You can only reply to numbers that have texted in' });
+    const oo = await (await fetch(`${SUPABASE_URL}/rest/v1/marketing_optouts?phone=eq.${encodeURIComponent(to)}&select=phone`, { headers: H })).json();
+    if (!Array.isArray(oo)) return json(502, { error: 'Could not check opt-outs — nothing was sent.' });
+    if (oo.length) return json(400, { error: 'That number has opted out of texts, so no reply was sent. Phone them instead.' });
+    let sid;
+    try { sid = await twilioSend(to, text); } catch (e) { return json(502, { error: 'Reply failed: ' + e.message }); }
+    await fetch(`${SUPABASE_URL}/rest/v1/sms_inbox`, { method: 'POST', headers: { ...HJ, Prefer: 'return=minimal' },
+      body: JSON.stringify({ direction: 'out', phone: to, body: text, kind: 'reply', twilio_sid: sid, read_at: new Date().toISOString() }) });
+    return json(200, { success: true });
+  }
+
   const template = String(body.template || '').trim();
   if (!template) return json(400, { error: 'Write a message first' });
   if (template.length > 600) return json(400, { error: 'Message is too long (600 characters max, before the opt-out line)' });
@@ -74,7 +93,7 @@ exports.handler = async (event) => {
   if (body.action === 'test') {
     const to = L.normalisePhone(body.to);
     if (!to) return json(400, { error: 'Enter a UK mobile number for the test' });
-    const text = '[TEST] ' + L.render(template, body.sample) + L.footer(site, L.unsubToken(to, key));
+    const text = '[TEST] ' + L.render(template, body.sample) + L.footer();
     try { await twilioSend(to, text); return json(200, { success: true, sent: text }); }
     catch (e) { return json(502, { error: 'Test failed: ' + e.message }); }
   }
@@ -129,7 +148,7 @@ exports.handler = async (event) => {
   }
 
   const sendOne = async (e) => {
-    const text = L.render(template, e) + L.footer(site, L.unsubToken(e.phone, key));
+    const text = L.render(template, e) + L.footer();
     // log first as 'sending' so a retry/double-click can never text the same person twice
     const lr = await fetch(`${SUPABASE_URL}/rest/v1/marketing_sends`, {
       method: 'POST', headers: { ...HJ, Prefer: 'return=representation' },

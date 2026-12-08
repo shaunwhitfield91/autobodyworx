@@ -51,7 +51,17 @@ function readUnsubToken(token, secret) {
   return (a.length === b.length && crypto.timingSafeEqual(a, b)) ? phone : null;
 }
 
-function footer(siteUrl, token) { return `\n${BUSINESS_NAME}. Opt out: ${siteUrl}/u/${token}`; }
+// Short on purpose: it is added to every text, and every extra character risks a second (paid) text part.
+// Old links (/u/<token>) in texts already sent keep working via unsubscribe.js.
+function footer() { return `\n${BUSINESS_NAME}. Txt STOP to opt out`; }
+
+// Replies that mean "stop texting me" / "start again" (whole message only, so "don't stop the work" is not an opt-out)
+const STOP_WORDS = new Set(['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT', 'OPTOUT', 'OPT OUT', 'REMOVE', 'REMOVE ME', 'STOP TEXTS', 'STOP TEXTING', 'STOP PLEASE', 'PLEASE STOP', 'STOP ALL', 'STOP MESSAGES', 'STOP SMS', 'STOP THESE TEXTS', 'STOP TEXTING ME', 'PLEASE STOP TEXTING', 'PLEASE STOP TEXTING ME', 'STOP MESSAGING ME', 'STOP SENDING ME TEXTS', 'DO NOT TEXT ME', 'DONT TEXT ME']);
+const START_WORDS = new Set(['START', 'UNSTOP', 'YES START', 'SUBSCRIBE']);
+function replyKind(body) {
+  const t = String(body || '').toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  return STOP_WORDS.has(t) ? 'stop' : START_WORDS.has(t) ? 'start' : 'reply';
+}
 
 const GSM = /^[A-Za-z0-9 \r\n@£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ!"#¤%&'()*+,\-.\/:;<=>?¡ÄÖÑÜ§¿äöñüà^{}\\\[~\]|€]*$/;
 function smsInfo(text) {
@@ -65,4 +75,4 @@ function smsInfo(text) {
 function ukHour(d) { return parseInt(new Date(d || Date.now()).toLocaleString('en-GB', { timeZone: 'Europe/London', hour: 'numeric', hour12: false }), 10) % 24; }
 function withinSendingHours(d) { const h = ukHour(d); return h >= 8 && h < 20; }
 
-module.exports = { BUSINESS_NAME, normalisePhone, firstName, render, unsubToken, readUnsubToken, footer, smsInfo, withinSendingHours, ukHour };
+module.exports = { BUSINESS_NAME, normalisePhone, firstName, render, unsubToken, readUnsubToken, footer, replyKind, smsInfo, withinSendingHours, ukHour };
