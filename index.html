@@ -642,6 +642,24 @@ td.sc-act:hover{outline:2px solid var(--blue);outline-offset:-2px}
 .sc-warn{background:var(--amber-bg);border:1px solid var(--amber-bdr);color:var(--amber-txt);border-radius:var(--radius);padding:10px 12px;font-size:12px;margin-bottom:10px;line-height:1.5}
 details.sc-how{margin-top:10px;font-size:12px;color:var(--txt2);line-height:1.6}
 details.sc-how summary{cursor:pointer;font-weight:600}
+
+/* ── Marketing ── */
+.mk-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:12px}
+.mk-h{font-size:14px;font-weight:800;margin-bottom:8px;color:var(--txt)}
+.mk-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.mk-list{max-height:340px;overflow:auto;border:1px solid var(--border);border-radius:var(--radius)}
+.mk-list table{width:100%;border-collapse:collapse;font-size:12px}
+.mk-list td{padding:5px 8px;border-bottom:1px solid var(--border);white-space:nowrap}
+.mk-list tr.off{opacity:.5}
+.mk-chip{font-size:10px;font-weight:700;padding:1px 7px;border-radius:10px;background:var(--surface2);color:var(--muted)}
+.mk-chip.ok{background:var(--teal-bg);color:var(--teal-txt)}
+.mk-chip.bad{background:var(--red-bg);color:var(--red)}
+.mk-text{width:100%;min-height:110px;padding:10px;border:1px solid var(--border2);border-radius:var(--radius);font-family:inherit;font-size:14px;resize:vertical;box-sizing:border-box}
+.mk-prev{background:#e7f0ff;border-radius:14px;padding:10px 12px;font-size:13px;white-space:pre-wrap;max-width:420px;margin:8px 0;line-height:1.45}
+.mk-big{background:var(--blue);color:#fff;border:none;border-radius:var(--radius);padding:11px 20px;font-size:14px;font-weight:700;cursor:pointer}
+.mk-big:disabled{opacity:.45;cursor:not-allowed}
+.mk-bar{height:10px;background:var(--surface2);border-radius:6px;overflow:hidden;margin:8px 0}
+.mk-bar>div{height:100%;background:var(--blue);transition:width .2s}
 </style>
 </head>
 <body>
@@ -682,6 +700,7 @@ details.sc-how summary{cursor:pointer;font-weight:600}
       <div class="ttab role-admin" id="t-staff" onclick="switchTab('staff')">Staff</div>
       <div class="ttab role-admin" id="t-analytics" onclick="switchTab('analytics')">Analytics</div>
       <div class="ttab role-admin" id="t-scorecard" onclick="switchTab('scorecard')">Scorecard</div>
+      <div class="ttab role-admin" id="t-marketing" onclick="switchTab('marketing')">Marketing</div>
       <div class="ttab" id="t-customers" onclick="switchTab('customers')">Customers</div>
       <div class="ttab role-admin" id="t-settings" onclick="switchTab('settings')">Settings</div>
     </div>
@@ -993,6 +1012,10 @@ details.sc-how summary{cursor:pointer;font-weight:600}
   <!-- QUOTE PAGE -->
   <div class="page role-admin_staff" id="pg-workshop">
     <div class="page-wrap" id="workshopRoot"></div>
+  </div>
+
+  <div class="page role-admin" id="pg-marketing">
+    <div class="page-wrap" id="marketingRoot" style="max-width:1000px"></div>
   </div>
 
   <div class="page role-admin" id="pg-scorecard">
@@ -2451,7 +2474,7 @@ function updateHomeGreeting() {
 // NAVIGATION
 // ═══════════════════════════════════════════════════════════
 function switchTab(t) {
-  if (['analytics','scorecard','staff','settings'].includes(t) && currentProfile?.role !== 'admin') { showToast('That area is for the owner only'); return; }
+  if (['analytics','scorecard','marketing','staff','settings'].includes(t) && currentProfile?.role !== 'admin') { showToast('That area is for the owner only'); return; }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('on'));
   document.querySelectorAll('.ttab').forEach(b => b.classList.remove('on'));
   const pg = document.getElementById('pg-' + t);
@@ -2463,6 +2486,7 @@ function switchTab(t) {
   if (t === 'home') { updateHomeStats(); renderHome(); }
   if (t === 'workshop') { renderWorkshop(); }
   if (t === 'scorecard') { renderScorecard(); }
+  if (t === 'marketing') { renderMarketing(); }
   if (t === 'diary') {
     // If diaryAllJobs is already loaded (from previous visit), render immediately
     if (diaryAllJobs.length) { renderDiary(); renderRevBar(); }
@@ -8962,6 +8986,252 @@ function scPaint() {
   if (af) { const el = root.querySelector('[data-k="' + af + '"]'); if (el && document.activeElement !== el) el.focus(); }
 }
 
+
+// ═══════════════════════════════════════════════════════════
+// MARKETING — text messages to past customers (owner only)
+// Every text carries the business name + a personal opt-out link (added by the server).
+// The server re-checks every number before sending: past customer, not opted out,
+// not texted in the last 30 days, 8am–8pm only.
+// ═══════════════════════════════════════════════════════════
+const MK_GAP_DAYS = 30;
+const MK_PHONE = '07548841212';
+const MK_TEMPLATES = [
+  { label: 'Repair slots free', text: "Hi {first_name}, it's Shaun at Auto Bodyworx. Hope your {vehicle} is still looking great! We have a few repair slots free this month - call " + MK_PHONE + " for a free quote." },
+  { label: 'Thanks + pass it on', text: "Hi {first_name}, thanks again for choosing Auto Bodyworx for your {vehicle}. If a friend or family member needs bodywork or a scuff repair, we'd love to help them too - call " + MK_PHONE + "." },
+  { label: 'Winter check', text: "Hi {first_name}, Auto Bodyworx here. Winter roads cause dents and scrapes - if your {vehicle} has picked up any damage, call " + MK_PHONE + " for a free quote." }
+];
+let mk = { contacts: [], optouts: [], optSet: new Set(), recentSet: new Set(), campaigns: [], counts: {}, sel: new Set(), loaded: false, loading: false, setup: false, age: 'all', q: '', text: '', name: '', run: null };
+
+function mkNorm(raw) {
+  if (raw === null || raw === undefined) return null;
+  let s = String(raw).trim().replace(/\(0\)/g, '').replace(/[^\d+]/g, '');
+  if (s.startsWith('+')) s = s.slice(1); else if (s.startsWith('00')) s = s.slice(2); else if (s.startsWith('0')) s = '44' + s.slice(1); else if (!s.startsWith('44')) s = '44' + s;
+  const e = '+' + s; return /^\+447\d{9}$/.test(e) ? e : null;
+}
+function mkFirst(name) {
+  const p = String(name || '').trim().split(/\s+/).filter(Boolean);
+  while (p.length && /^(mr|mrs|ms|miss|mx|dr|prof|sir)\.?$/i.test(p[0])) p.shift();
+  if (!p.length) return 'there';
+  const f = p[0].replace(/[^A-Za-z'’-]/g, ''); if (f.length < 2) return 'there';
+  return (f === f.toUpperCase() || f === f.toLowerCase()) ? f[0].toUpperCase() + f.slice(1).toLowerCase() : f;
+}
+function mkRenderText(t, c) {
+  const veh = String((c && c.vehicle) || '').trim() || 'vehicle';
+  return String(t || '').replace(/\{\s*first_?name\s*\}/gi, mkFirst(c && c.name)).replace(/\{\s*vehicle\s*\}/gi, veh)
+    .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').trim();
+}
+function mkSite() { return location.protocol === 'https:' ? location.origin : 'https://panelprocrm.netlify.app'; }
+function mkFooter() { return '\nAuto Bodyworx. Opt out: ' + mkSite() + '/u/' + 'x'.repeat(39); }
+const MK_GSM = /^[A-Za-z0-9 \r\n@£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ!"#¤%&'()*+,\-.\/:;<=>?¡ÄÖÑÜ§¿äöñüà^{}\\\[~\]|€]*$/;
+function mkSms(t) {
+  const gsm = MK_GSM.test(t); const len = gsm ? t.replace(/[\^{}\\\[~\]|€]/g, '$&$&').length : [...t].length;
+  return { gsm, chars: len, segments: gsm ? (len <= 160 ? 1 : Math.ceil(len / 153)) : (len <= 70 ? 1 : Math.ceil(len / 67)) };
+}
+const mkEsc = s => esc(String(s == null ? '' : s));
+const mkDate = d => d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+
+async function renderMarketing() {
+  const root = document.getElementById('marketingRoot'); if (!root) return;
+  if (!document.getElementById('mkList')) {
+    try { mk.testPhone = localStorage.getItem('mk_test_phone') || ''; } catch (e) { mk.testPhone = ''; }
+    root.innerHTML = `
+      <div style="margin-bottom:12px"><div style="font-size:18px;font-weight:800">Marketing</div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.5">Text your past customers. Every text carries “Auto Bodyworx” and a personal opt-out link automatically. Only customers with a completed job are included; anyone who opts out, or was texted in the last ${MK_GAP_DAYS} days, is skipped. Texts only go out 8am–8pm.</div></div>
+      <div id="mkWarn"></div>
+      <div class="mk-card"><div class="mk-h">1 · Who to text</div>
+        <div class="mk-row">
+          <select class="msel" style="width:auto" onchange="mk.age=this.value;mkPaintList()"><option value="all">All past customers</option><option value="12m">Last job in the past 12 months</option><option value="older">Last job over 12 months ago</option></select>
+          <input class="msel" style="width:200px" placeholder="Search name, number, car…" oninput="mk.q=this.value;mkPaintList()">
+          <button class="btn-secondary" onclick="mkSelAll()">Tick everyone shown</button>
+          <button class="btn-secondary" onclick="mkSelNone()">Untick all</button></div>
+        <div id="mkSummary" style="font-size:12px;color:var(--muted);margin-bottom:8px"></div>
+        <div class="mk-list" id="mkList"></div></div>
+      <div class="mk-card"><div class="mk-h">2 · Your message</div>
+        <div class="mk-row" id="mkTpl">${MK_TEMPLATES.map((t, i) => `<button class="btn-secondary" onclick="mkUseTemplate(${i})">${mkEsc(t.label)}</button>`).join('')}</div>
+        <textarea class="mk-text" id="mkText" placeholder="Hi {first_name}, …" oninput="mk.text=this.value;mkPaintPreview()"></textarea>
+        <div class="mk-row" style="margin-top:6px"><span style="font-size:11px;color:var(--muted)">Insert:</span>
+          <button class="btn-secondary" onclick="mkInsert('{first_name}')">{first_name}</button><button class="btn-secondary" onclick="mkInsert('{vehicle}')">{vehicle}</button></div>
+        <div id="mkPreview"></div></div>
+      <div class="mk-card"><div class="mk-h">3 · Send</div>
+        <div class="mk-row"><input class="msel" id="mkName" style="width:260px" placeholder="Campaign name (for your records)" oninput="mk.name=this.value">
+          <input class="msel" id="mkTestPhone" style="width:170px" placeholder="Your mobile" value="${mkEsc(mk.testPhone)}">
+          <button class="btn-secondary" onclick="mkTest()">Send me a test</button></div>
+        <div class="mk-row"><button class="mk-big" id="mkSendBtn" onclick="mkSend()">Send</button><span id="mkSendHint" style="font-size:12px;color:var(--muted)"></span></div>
+        <div id="mkProgress"></div></div>
+      <div class="mk-card"><div class="mk-h">Opted-out numbers</div><div id="mkOpt"></div></div>
+      <div class="mk-card"><div class="mk-h">Past campaigns</div><div id="mkHist"></div></div>`;
+    document.getElementById('mkText').value = mk.text;
+    mkPaintPreview(); mkPaintList();
+  }
+  await mkLoad();
+}
+
+async function mkLoad() {
+  if (mk.loading) return; mk.loading = true;
+  try {
+    const cols = 'id,customer_name,customer_phone,vehicle,signed_off_at,invoiced_at,booking_date,created_at';
+    const jobs = [];
+    for (let off = 0; off < 50000; off += 1000) {
+      const page = await sbRaw('GET', 'jobs', null, `?select=${cols}&status=eq.completed&archived=eq.false&order=id.asc&limit=1000&offset=${off}`);
+      jobs.push(...(page || [])); if (!page || page.length < 1000) break;
+    }
+    let oo = [], rc = [], camps = [], sends = [];
+    try {
+      const since = new Date(Date.now() - MK_GAP_DAYS * 86400000).toISOString();
+      [oo, rc, camps, sends] = await Promise.all([
+        sbRaw('GET', 'marketing_optouts', null, '?select=*&order=opted_out_at.desc'),
+        sbRaw('GET', 'marketing_sends', null, `?select=phone&status=in.(sent,sending)&sent_at=gte.${since}&limit=5000`),
+        sbRaw('GET', 'marketing_campaigns', null, '?select=*&order=created_at.desc&limit=15'),
+        sbRaw('GET', 'marketing_sends', null, '?select=campaign_id,status&order=id.desc&limit=5000')
+      ]);
+      mk.setup = false;
+    } catch (e) { mk.setup = true; }
+    mk.optouts = oo || []; mk.optSet = new Set(mk.optouts.map(o => o.phone));
+    mk.recentSet = new Set((rc || []).map(r => r.phone)); mk.campaigns = camps || [];
+    mk.counts = {}; (sends || []).forEach(r => { const c = mk.counts[r.campaign_id] = mk.counts[r.campaign_id] || { sent: 0, failed: 0 }; if (r.status === 'sent') c.sent++; else if (r.status === 'failed') c.failed++; });
+    const by = new Map();
+    jobs.forEach(j => {
+      const raw = String(j.customer_phone || '').trim(); if (!raw) return;
+      const ph = mkNorm(raw), key = ph || 'raw:' + raw;
+      const d = (j.signed_off_at || j.invoiced_at || j.booking_date || j.created_at || '').slice(0, 10);
+      const cur = by.get(key);
+      if (!cur) by.set(key, { phone: ph || raw, mobile: !!ph, name: j.customer_name || '', vehicle: j.vehicle || '', last: d, jobs: 1 });
+      else { cur.jobs++; if (d > cur.last) { cur.last = d; cur.name = j.customer_name || cur.name; cur.vehicle = j.vehicle || cur.vehicle; } }
+    });
+    mk.contacts = [...by.values()].map(c => {
+      c.status = !c.mobile ? 'nomobile' : mk.optSet.has(c.phone) ? 'optout' : mk.recentSet.has(c.phone) ? 'recent' : 'ok';
+      return c;
+    }).sort((a, b) => (b.last || '').localeCompare(a.last || ''));
+    mk.sel = new Set([...mk.sel].filter(p => mk.contacts.some(c => c.phone === p && c.status === 'ok')));
+    mk.loaded = true;
+  } catch (e) { showToast('Could not load customers: ' + e.message); }
+  mk.loading = false;
+  mkPaintAll();
+}
+
+function mkFiltered() {
+  const now = new Date(); const cut = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()).toISOString().slice(0, 10);
+  const q = mk.q.trim().toLowerCase();
+  return mk.contacts.filter(c => {
+    if (mk.age === '12m' && !(c.last >= cut)) return false;
+    if (mk.age === 'older' && !(c.last < cut)) return false;
+    return !q || (c.name + ' ' + c.phone + ' ' + c.vehicle).toLowerCase().includes(q);
+  });
+}
+function mkPaintAll() { mkPaintWarn(); mkPaintList(); mkPaintPreview(); mkPaintOpt(); mkPaintHist(); }
+function mkPaintWarn() {
+  const el = document.getElementById('mkWarn'); if (!el) return;
+  el.innerHTML = mk.setup ? '<div class="sc-warn"><b>One-off setup needed:</b> run <b>marketing.sql</b> in Supabase (SQL Editor). Until then nothing can be sent.</div>' : '';
+}
+function mkPaintList() {
+  const el = document.getElementById('mkList'); if (!el) return;
+  if (!mk.loaded) { el.innerHTML = '<div style="padding:16px;color:var(--muted);font-size:12px">Loading customers…</div>'; return; }
+  const list = mkFiltered(), shown = list.slice(0, 200);
+  const chip = c => c.status === 'ok' ? '<span class="mk-chip ok">Can text</span>' : c.status === 'optout' ? '<span class="mk-chip bad">Opted out</span>' : c.status === 'recent' ? '<span class="mk-chip">Texted recently</span>' : '<span class="mk-chip">Not a mobile</span>';
+  el.innerHTML = list.length ? `<table>${shown.map(c => `<tr class="${c.status === 'ok' ? '' : 'off'}"><td><input type="checkbox" ${mk.sel.has(c.phone) ? 'checked' : ''} ${c.status === 'ok' ? '' : 'disabled'} onchange="mkToggle('${mkEsc(c.phone)}',this.checked)"></td>
+    <td style="font-weight:600">${mkEsc(c.name || '—')}</td><td style="color:var(--muted)">“Hi ${mkEsc(mkFirst(c.name))}”</td><td>${mkEsc(c.phone)}</td><td style="color:var(--muted)">${mkEsc(c.vehicle)}</td><td style="color:var(--muted)">${mkDate(c.last)}</td><td>${chip(c)}</td></tr>`).join('')}</table>
+    ${list.length > 200 ? `<div style="padding:8px;font-size:11px;color:var(--muted)">Showing the first 200 of ${list.length} — “Tick everyone shown” still ticks all ${list.length}.</div>` : ''}`
+    : '<div style="padding:16px;color:var(--muted);font-size:12px">No customers match.</div>';
+  const ok = mk.contacts.filter(c => c.status === 'ok').length, n = c => mk.contacts.filter(x => x.status === c).length;
+  const sm = document.getElementById('mkSummary');
+  if (sm) sm.innerHTML = `<b>${mk.contacts.length}</b> past customers with a phone number · <b>${ok}</b> can be texted · ${n('optout')} opted out · ${n('recent')} texted in the last ${MK_GAP_DAYS} days · ${n('nomobile')} not mobiles · <b style="color:var(--blue)">${mk.sel.size} ticked</b>`;
+  mkPaintSendBtn();
+}
+function mkPaintSendBtn() {
+  const b = document.getElementById('mkSendBtn'), h = document.getElementById('mkSendHint'); if (!b) return;
+  const n = mk.sel.size, busy = !!(mk.run && !mk.run.finished);
+  b.disabled = !n || !mk.text.trim() || busy || mk.setup;
+  b.textContent = n ? `Send to ${n} ${n === 1 ? 'person' : 'people'}` : 'Send';
+  if (h) h.textContent = !n ? 'Tick who to text above' : !mk.text.trim() ? 'Write a message first' : '';
+}
+function mkPaintPreview() {
+  const el = document.getElementById('mkPreview'); if (!el) return;
+  const who = mk.contacts.find(c => mk.sel.has(c.phone)) || { name: 'Sam Example', vehicle: 'Ford Focus' };
+  const body = mkRenderText(mk.text, who) || '…';
+  const full = body + mkFooter(), info = mkSms(full);
+  el.innerHTML = `<div style="font-size:11px;color:var(--muted);margin-top:8px">Preview${mk.contacts.some(c => mk.sel.has(c.phone)) ? ' (for ' + mkEsc(who.name || who.phone) + ')' : ' (example)'}</div>
+    <div class="mk-prev">${mkEsc(full)}</div>
+    <div style="font-size:11px;color:var(--muted)">${info.chars} characters · ${info.segments} text part${info.segments > 1 ? 's' : ''} per person${info.gsm ? '' : ' · <b style="color:var(--red)">emoji/symbols make each part shorter (70 characters) and cost more</b>'}. The opt-out line is added automatically and can't be removed.</div>`;
+  mkPaintSendBtn();
+}
+function mkPaintOpt() {
+  const el = document.getElementById('mkOpt'); if (!el) return;
+  el.innerHTML = `<div class="mk-row"><input class="msel" id="mkOptIn" style="width:200px" placeholder="Mobile to stop texting"><button class="btn-secondary" onclick="mkAddOpt()">Add</button>
+    <span style="font-size:11px;color:var(--muted)">Use this if someone asks you to stop by phone or in person.</span></div>
+    ${mk.optouts.length ? `<div style="font-size:12px">${mk.optouts.map(o => `<div style="display:flex;gap:10px;padding:3px 0;border-bottom:1px solid var(--border)"><span style="width:130px">${mkEsc(o.phone)}</span><span style="color:var(--muted);flex:1">${o.source === 'link' ? 'Clicked opt-out link' : 'Added by you'} · ${mkDate(o.opted_out_at)}</span><span style="cursor:pointer;color:var(--muted)" title="Remove (only if they asked to be texted again)" onclick="mkRemoveOpt('${mkEsc(o.phone)}')">✕</span></div>`).join('')}</div>` : '<div style="font-size:12px;color:var(--muted)">Nobody has opted out yet.</div>'}`;
+}
+function mkPaintHist() {
+  const el = document.getElementById('mkHist'); if (!el) return;
+  el.innerHTML = mk.campaigns.length ? mk.campaigns.map(c => { const n = mk.counts[c.id] || { sent: 0, failed: 0 };
+    return `<div style="padding:7px 0;border-bottom:1px solid var(--border);font-size:12px"><div style="display:flex;justify-content:space-between;gap:8px"><b>${mkEsc(c.name)}</b><span style="color:var(--muted)">${mkDate(c.created_at)} · ${n.sent} sent${n.failed ? ' · <span style="color:var(--red)">' + n.failed + ' failed</span>' : ''}</span></div><div style="color:var(--muted);margin-top:2px">${mkEsc(String(c.template).slice(0, 140))}</div></div>`; }).join('')
+    : '<div style="font-size:12px;color:var(--muted)">No campaigns sent yet.</div>';
+}
+
+function mkToggle(p, on) { if (on) mk.sel.add(p); else mk.sel.delete(p); mkPaintList(); mkPaintPreview(); }
+function mkSelAll() { mkFiltered().forEach(c => { if (c.status === 'ok') mk.sel.add(c.phone); }); mkPaintList(); mkPaintPreview(); }
+function mkSelNone() { mk.sel.clear(); mkPaintList(); mkPaintPreview(); }
+function mkUseTemplate(i) { mk.text = MK_TEMPLATES[i].text; document.getElementById('mkText').value = mk.text; mkPaintPreview(); }
+function mkInsert(tok) { const ta = document.getElementById('mkText'); const a = ta.selectionStart || ta.value.length, b = ta.selectionEnd || a; ta.value = ta.value.slice(0, a) + tok + ta.value.slice(b); mk.text = ta.value; ta.focus(); ta.selectionStart = ta.selectionEnd = a + tok.length; mkPaintPreview(); }
+
+async function mkAddOpt() {
+  const el = document.getElementById('mkOptIn'); const ph = mkNorm(el && el.value);
+  if (!ph) { showToast('Enter a UK mobile number'); return; }
+  try { await sbRaw('POST', 'marketing_optouts', { phone: ph, source: 'manual' }); showToast('✓ ' + ph + ' will not be texted'); el.value = ''; await mkLoad(); }
+  catch (e) { showToast('Could not add: ' + (/duplicate|already/i.test(e.message) ? 'already on the list' : e.message)); }
+}
+async function mkRemoveOpt(ph) {
+  if (!confirm('Remove ' + ph + ' from the opt-out list?\n\nOnly do this if they have asked to be texted again.')) return;
+  try { await sbRaw('DELETE', 'marketing_optouts', null, '?phone=eq.' + encodeURIComponent(ph)); await mkLoad(); } catch (e) { showToast('Could not remove: ' + e.message); }
+}
+
+async function mkCall(payload) {
+  const res = await fetch('/.netlify/functions/marketing-send', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (currentUser?.access_token || '') }, body: JSON.stringify(payload) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ('Error ' + res.status));
+  return data;
+}
+async function mkTest() {
+  const to = (document.getElementById('mkTestPhone') || {}).value || '';
+  if (!mk.text.trim()) { showToast('Write a message first'); return; }
+  if (!mkNorm(to)) { showToast('Enter your UK mobile number for the test'); return; }
+  try { localStorage.setItem('mk_test_phone', to); } catch (e) {}
+  const who = mk.contacts.find(c => mk.sel.has(c.phone)) || { name: 'Sam Example', vehicle: 'Ford Focus' };
+  try { await mkCall({ action: 'test', template: mk.text, to, sample: { name: who.name, vehicle: who.vehicle } }); showToast('✓ Test text sent to ' + to); }
+  catch (e) { showToast(e.message); }
+}
+function mkStop() { if (mk.run) { mk.run.stop = true; mkPaintProgress(); } }
+function mkPaintProgress() {
+  const el = document.getElementById('mkProgress'); const r = mk.run; if (!el || !r) { if (el) el.innerHTML = ''; return; }
+  const pct = r.total ? Math.round(r.done / r.total * 100) : 0;
+  el.innerHTML = `<div class="mk-bar"><div style="width:${pct}%"></div></div>
+    <div style="font-size:12px">${r.finished ? (r.error || r.stop ? '<b style="color:var(--red)">Stopped.</b> ' : '<b style="color:var(--teal)">Finished.</b> ') : 'Sending… '}${r.done} of ${r.total} handled · <b>${r.sent} sent</b>${r.skipped ? ' · ' + r.skipped + ' skipped' : ''}${r.failed ? ' · <span style="color:var(--red)">' + r.failed + ' failed</span>' : ''}
+    ${!r.finished ? `<button class="btn-secondary" style="margin-left:8px" onclick="mkStop()">${r.stop ? 'Stopping…' : 'Stop'}</button>` : ''}</div>
+    ${r.error ? `<div class="sc-warn" style="margin-top:8px">${mkEsc(r.error)}</div>` : ''}
+    ${r.notes.length ? `<details style="font-size:11px;color:var(--muted);margin-top:6px"><summary>${r.notes.length} not sent — why</summary>${r.notes.slice(0, 60).map(n => '<div>' + mkEsc(n) + '</div>').join('')}</details>` : ''}`;
+  mkPaintSendBtn();
+}
+async function mkSend() {
+  const people = mk.contacts.filter(c => mk.sel.has(c.phone) && c.status === 'ok');
+  const tpl = mk.text.trim();
+  if (!people.length) { showToast('Tick at least one person'); return; }
+  if (!tpl) { showToast('Write a message first'); return; }
+  const eg = mkRenderText(tpl, people[0]) + mkFooter();
+  if (!confirm(`Send this text to ${people.length} ${people.length === 1 ? 'person' : 'people'}?\n\nExample (to ${people[0].name || people[0].phone}):\n\n${eg}\n\nTexts can't be recalled once sent.`)) return;
+  const r = mk.run = { stop: false, done: 0, sent: 0, failed: 0, skipped: 0, total: people.length, campaignId: null, notes: [], finished: false, error: '' };
+  mkPaintProgress();
+  for (let i = 0; i < people.length && !r.stop; i += 10) {
+    const chunk = people.slice(i, i + 10);
+    try {
+      const data = await mkCall({ name: mk.name.trim() || ('Campaign ' + new Date().toLocaleDateString('en-GB')), template: tpl, campaignId: r.campaignId, minGapDays: MK_GAP_DAYS, recipients: chunk.map(c => ({ phone: c.phone, name: c.name, vehicle: c.vehicle })) });
+      r.campaignId = data.campaignId || r.campaignId;
+      (data.results || []).forEach(x => { if (x.status === 'sent') r.sent++; else { if (x.status === 'failed') r.failed++; else r.skipped++; r.notes.push((x.name || x.phone) + ' — ' + x.reason); } });
+      r.done += chunk.length; mkPaintProgress();
+    } catch (e) { r.error = e.message; break; }
+  }
+  r.finished = true; mk.sel.clear();
+  mkPaintProgress();
+  mk.loading = false; await mkLoad(); mkPaintProgress();
+}
 // ═══════════════════════════════════════════════════════════
 // ARCHIVE HELPERS
 // ═══════════════════════════════════════════════════════════
